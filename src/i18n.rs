@@ -21,7 +21,16 @@ use unic_langid::LanguageIdentifier;
 /// Built-in catalogs; the first is the fallback and must hold every message.
 pub const CATALOGS: &[(&str, &str)] = &[
     ("en-US", include_str!("../locales/en-US.ftl")),
+    ("en-GB", include_str!("../locales/en-GB.ftl")),
+    ("de", include_str!("../locales/de.ftl")),
     ("es", include_str!("../locales/es.ftl")),
+    ("fr", include_str!("../locales/fr.ftl")),
+    ("hu", include_str!("../locales/hu.ftl")),
+    ("it", include_str!("../locales/it.ftl")),
+    ("nl", include_str!("../locales/nl.ftl")),
+    ("pl", include_str!("../locales/pl.ftl")),
+    ("pt-BR", include_str!("../locales/pt-BR.ftl")),
+    ("sv", include_str!("../locales/sv.ftl")),
 ];
 
 /// Marks a deferred message: `MARK id MARK {json arguments}`.
@@ -119,7 +128,7 @@ fn chain() -> &'static [Bundle] {
     CHAIN.get_or_init(|| build_chain(&preferred(|key| std::env::var(key).ok())))
 }
 
-/// Bundles for the preferred languages, English last.
+/// Bundles for the preferred languages, with English as the default fallback.
 #[must_use]
 fn build_chain(preferred: &[LanguageIdentifier]) -> Vec<Bundle> {
     let mut tags: Vec<&str> = Vec::new();
@@ -144,8 +153,9 @@ fn build_chain(preferred: &[LanguageIdentifier]) -> Vec<Bundle> {
         }
     }
     let fallback = CATALOGS[0].0;
-    tags.retain(|tag| *tag != fallback);
-    tags.push(fallback);
+    if !tags.contains(&fallback) {
+        tags.push(fallback);
+    }
     tags.into_iter()
         .filter_map(|tag| CATALOGS.iter().find(|(t, _)| *t == tag))
         .map(|(tag, source)| bundle(tag, source))
@@ -230,6 +240,11 @@ mod tests {
         let spanish = build_chain(&preferred(env(&[("LANG", "es_MX.UTF-8")])));
         let english = build_chain(&preferred(env(&[("LANG", "C.UTF-8"), ("LANGUAGE", "es")])));
         let german = build_chain(&preferred(env(&[("LANG", "de_DE.UTF-8")])));
+        let unsupported = build_chain(&preferred(env(&[("LANG", "fi_FI.UTF-8")])));
+        let english_first = build_chain(&preferred(env(&[
+            ("LANG", "de_DE.UTF-8"),
+            ("LANGUAGE", "en_US:de"),
+        ])));
         let override_ = build_chain(&preferred(env(&[
             ("LANG", "en_US.UTF-8"),
             ("LC_MESSAGES", "es_ES.UTF-8"),
@@ -249,8 +264,14 @@ mod tests {
         );
         assert_eq!(
             format(&german, "error-server-no-answer", &host),
-            "The server “nas” did not answer"
+            "Der Server „nas“ hat nicht geantwortet"
         );
+        for chain in [&unsupported, &english_first] {
+            assert_eq!(
+                format(chain, "error-server-no-answer", &host),
+                "The server “nas” did not answer"
+            );
+        }
         assert_eq!(format(&english, "no-such-message", &[]), "no-such-message");
     }
 
