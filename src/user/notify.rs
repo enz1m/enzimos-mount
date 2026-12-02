@@ -1,11 +1,6 @@
 //! Desktop notifications (org.freedesktop.Notifications, served by the shell).
 //!
-//! The shell already announces USB drives, cards and discs from UDisks2, so
-//! this service only speaks about what the shell cannot see: phones, iPhones
-//! and cameras arriving, and network locations that need attention (a server
-//! not responding, an unexpected disconnect, a saved location that needs a
-//! password or a host-key confirmation before it can reconnect). One
-//! notification per item is kept and replaced, and closed when moot.
+//! Report device arrivals outside UDisks2 and network locations needing attention.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -128,7 +123,7 @@ impl Notifier {
             actions.push(label);
         }
         if note.actions.iter().any(|(a, _)| *a == Action::Open) {
-            // Clicking the notification itself opens the item too.
+            // The default Notifications action opens the item on a click.
             actions.extend(["default", ""]);
         }
         let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();

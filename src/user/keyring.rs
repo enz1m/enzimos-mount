@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex;
 
-/// Schema attribute value identifying our items.
+/// Secret Service schema for saved location passwords.
 pub const SCHEMA: &str = "org.enzimos.Mount.Password";
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 const UNLOCK_TIMEOUT: Duration = Duration::from_secs(90);

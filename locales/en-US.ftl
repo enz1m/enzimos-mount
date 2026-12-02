@@ -1,5 +1,5 @@
 # enzimos-mount: messages shown to people (errors, item names, notifications).
-# Every other catalog must define exactly these messages.
+# Other catalogs fall back to en-US for missing messages.
 
 ## Item names and details
 

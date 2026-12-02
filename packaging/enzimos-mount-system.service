@@ -20,5 +20,4 @@ MemoryMax=64M
 TasksMax=64
 LimitCORE=0
 Restart=no
-# Files the service creates (registry, lock, credentials) are root-only.
 UMask=0077

@@ -292,9 +292,7 @@ struct Example {
     value: String,
 }
 
-/// The answer to a configuration question nobody needs to see: the first
-/// offered choice (OneDrive's personal drive), "yes" to confirmations, else
-/// rclone's default.
+// Choose the personal drive for OneDrive and use defaults for other provider prompts.
 fn answer(option: &StepOption) -> String {
     if let Some(first) = option.examples.first() {
         return first.value.clone();

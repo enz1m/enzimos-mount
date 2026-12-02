@@ -5,8 +5,7 @@ fn main() {
         eprintln!("enzimos-mountd takes no arguments; it is started by the user session");
         std::process::exit(2);
     }
-    // One event thread is plenty: every slow operation runs in a child process
-    // or a bounded blocking task.
+    // Slow operations run outside the event thread.
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .max_blocking_threads(32)
         .thread_keep_alive(std::time::Duration::from_secs(5))

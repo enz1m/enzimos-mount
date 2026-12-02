@@ -36,13 +36,11 @@ nix = { version = "0.31", default-features = false, features = ["user"] }
 udev = "0.9"
 url = "2"
 zeroize = "1.9"
-# Translations (the same Fluent stack as the enzUI apps).
 fluent-bundle = "0.16"
 unic-langid = "0.9"
 
 [profile.release]
-# Smaller, faster binaries: whole-program optimization. Unwinding stays, so a
-# panicking task cannot take the whole service (and its FUSE mounts) down.
+# Retain unwinding so a task panic does not stop the mount service.
 lto = true
 codegen-units = 1
 strip = "debuginfo"

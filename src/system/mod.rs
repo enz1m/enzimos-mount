@@ -788,7 +788,6 @@ impl Service {
         if outcome.is_err() {
             let _ = mountpoint::remove(&dir, &name);
         }
-        // Whatever happened, the registry now tracks exactly what is mounted.
         settle(caller.uid, &target, outcome.is_ok());
         outcome?;
         crate::log!(

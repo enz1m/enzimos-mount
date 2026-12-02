@@ -2,11 +2,8 @@
 [Unit]
 Description=enzimOS network shares mounted at startup
 Documentation=file:///usr/share/doc/enzimos-mount/README.md
-# Skipped entirely unless someone set a share to mount at startup.
 ConditionDirectoryNotEmpty=/var/lib/enzimos-mount/boot
-# Started once the network stack is up; nothing waits for it, so a server
-# that is off never delays or fails startup. It retries in the background
-# and exits when every share is mounted.
+# Startup does not wait for background share retries.
 After=network.target NetworkManager.service systemd-resolved.service enzimos-mount-cleanup.service
 Wants=enzimos-mount-cleanup.service
 
@@ -24,5 +21,4 @@ MemoryMax=64M
 TasksMax=64
 LimitCORE=0
 Nice=10
-# Files the service creates (registry, lock, credentials) are root-only.
 UMask=0077

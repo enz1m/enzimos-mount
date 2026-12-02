@@ -107,5 +107,5 @@ impl Error {
     }
 }
 
-/// Result alias.
+/// Result of a mount operation.
 pub type Result<T> = std::result::Result<T, Error>;

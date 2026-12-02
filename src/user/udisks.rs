@@ -225,7 +225,6 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
         let removable = drive
             .is_some_and(|d| flag(d, "Drive", "Removable") || flag(d, "Drive", "MediaRemovable"));
         if !removable && !is_loop && points.iter().any(|p| !is_media_mount(p)) {
-            // A system mount such as / or /home.
             continue;
         }
         let bus = drive

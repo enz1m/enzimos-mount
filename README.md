@@ -105,8 +105,7 @@ at startup** (`SetMountAtBoot`, or `enzimos-mount startup ID on`):
   as on Windows; SMB1 mounts are made without Unix extensions.
 - **Languages:** messages and notifications follow the session language
   (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`), like the enzUI apps.
-  Catalogs are in [locales/](locales/) (English and Spanish); a missing
-  translation falls back to English. The root service sends message
+  Catalogs are in [locales/](locales/), with English fallback. The root service sends message
   identifiers, which the session service translates.
 - **Busy:** when files are open, the message names the programs holding them.
 - **Disconnecting:** a location you disconnect is not reconnected
@@ -128,7 +127,7 @@ what the shell cannot see:
 
 | Event | Notification | Button |
 | --- | --- | --- |
-| A phone, iPhone or camera is plugged in after login | “Pixel 8 connected”, with how to allow file access | Open (mounts it and opens the folder) |
+| A phone, iPhone or camera is plugged in after login | “Phone connected”, with how to allow file access | Open (mounts it and opens the folder) |
 | A phone is unmounted by the user | “… can be unplugged” | none |
 | A mounted location stops answering | “… is not responding”, withdrawn when it answers again | Disconnect (forced unmount) |
 | A helper's connection ends unexpectedly | “… disconnected” | Reconnect |

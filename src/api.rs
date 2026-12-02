@@ -26,7 +26,7 @@ pub const SYSTEM_OBJECT_PATH: &str = "/org/enzimos/MountSystem1";
 /// Everything the user can open, mount or eject, at one moment.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Snapshot {
-    /// [`SCHEMA_VERSION`].
+    /// Version of the wire format used by this snapshot.
     pub version: u32,
     /// Increases with every published change.
     pub generation: u64,
@@ -124,13 +124,13 @@ pub enum State {
 pub struct Item {
     /// Stable identity used by every method.
     pub id: String,
-    /// What it is.
+    /// Storage class. Clients should handle unknown values generically.
     pub kind: Kind,
     /// Display name.
     pub label: String,
     /// Secondary text, e.g. a size, server or model.
     pub detail: String,
-    /// Life-cycle state.
+    /// Lifecycle state. Clients should handle unknown values generically.
     #[serde(flatten)]
     pub state: State,
     /// The mounted folder, when mounted.

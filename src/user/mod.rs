@@ -357,8 +357,6 @@ impl Daemon {
         }
     }
 
-    // ----- mounting -----
-
     /// Mount item `id`.
     ///
     /// # Errors
@@ -562,9 +560,7 @@ impl Daemon {
         }
     }
 
-    /// Drop a mount that ended outside our control.
-    /// A FUSE helper exited without being asked to: drop its mount and, if the
-    /// device or location is still there, say so.
+    // Drop the mount and notify only if the device or location still exists.
     async fn helper_died(&self, id: &str) {
         self.forget_mount(id, true).await;
         let still_there = id.starts_with("net-") || self.lock().usb.iter().any(|d| d.id() == id);
@@ -607,7 +603,6 @@ impl Daemon {
         }
     }
 
-    /// Carry out a notification button.
     async fn on_action(self: Arc<Self>, id: String, action: notify::Action) {
         match action {
             notify::Action::Open | notify::Action::Retry => {
@@ -772,7 +767,6 @@ impl Daemon {
             .ok_or_else(|| Error::NotFound(crate::tr!("error-no-such-location")))?;
         let uri = location.net_uri().map_err(|e| Error::Invalid(e.0))?;
         let explicit = credentials.secret.is_some();
-        // People type Windows accounts as DOMAIN\user or user@domain.
         let (typed_user, typed_domain) = split_account(
             credentials.username.as_deref().unwrap_or_default(),
             uri.scheme,
@@ -830,7 +824,6 @@ impl Daemon {
                     return Err(ask(false));
                 }
                 if uri.share.is_empty() {
-                    // A server address: offer its shares instead of failing.
                     let shares = self
                         .list_shares(
                             &uri.display(),
@@ -1156,7 +1149,6 @@ impl Daemon {
     ) {
         let removed = self.lock().signing.remove(id).is_none();
         if removed {
-            // Cancelled meanwhile.
             cloud::forget(id);
             return;
         }
@@ -1359,7 +1351,6 @@ impl Daemon {
         if let Some(location) = inner.locations.iter_mut().find(|l| l.id == id) {
             location.mount_at_boot = enabled;
             if enabled {
-                // Within a session it reconnects like any automatic location.
                 location.saved = true;
                 location.auto_connect = true;
             }
@@ -1369,8 +1360,6 @@ impl Daemon {
         self.changed();
         Ok(())
     }
-
-    // ----- unmounting -----
 
     /// Unmount item `id`.
     ///
@@ -1633,8 +1622,6 @@ impl Daemon {
         }
         result
     }
-
-    // ----- locations -----
 
     /// Add (or find) a location; returns its id.
     ///
@@ -1943,8 +1930,6 @@ impl Daemon {
         Err(last)
     }
 
-    // ----- background work -----
-
     /// Work out what this system supports without starting anything: the
     /// root service is only checked for being installed (activatable), and the
     /// keyring only for being available.
@@ -2041,7 +2026,6 @@ impl Daemon {
         inner
             .overlay
             .retain(|k, _| !k.starts_with("block:") || ids.contains(k.as_str()));
-        // A state UDisks2 now reports supersedes a stale failure.
         for item in items.iter().filter(|i| i.state == State::Mounted) {
             if matches!(inner.overlay.get(&item.id), Some(State::Failed { .. })) {
                 inner.overlay.remove(&item.id);
@@ -2122,7 +2106,6 @@ impl Daemon {
                 gone
             };
             for id in gone {
-                // Unplugged while mounted: stop the helper and drop the dead mount.
                 let _ = self.unmount(&id, true).await;
             }
             self.changed();
@@ -2302,7 +2285,6 @@ impl Daemon {
                 let mut gone = false;
                 let attention = {
                     let mut inner = daemon.lock();
-                    // Auto-connecting locations keep retrying on their own.
                     let restoring = inner.restore.contains(&id)
                         && !inner.locations.iter().any(|l| l.id == id && l.auto_connect);
                     let retry = inner.retry.entry(id.clone()).or_default();
@@ -2415,12 +2397,7 @@ impl Daemon {
         }
     }
 
-    /// Release kernel network shares before suspend. When the Wi-Fi goes
-    /// down, any task touching such a share blocks in the kernel until the
-    /// client gives up on the server, about half a minute, and systemd cannot
-    /// freeze the session around it, so suspend stalls that long with the
-    /// screen frozen. A forced unmount fails those requests at once. The
-    /// shares reconnect after resume.
+    // Release kernel network shares before suspend so blocked requests cannot delay freezing the session.
     async fn watch_sleep(self: Arc<Self>) {
         let Some(system) = self.system.clone() else {
             return;
@@ -2603,7 +2580,6 @@ impl Daemon {
             let kernel = entry["kind"].as_str() == Some("kernel");
             if !kernel {
                 if mounted {
-                    // Its helper died with the previous service instance.
                     fuse::lazy_unmount(&path).await;
                 }
                 self.release_mountpoint(&path, false).await;

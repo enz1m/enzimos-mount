@@ -24,7 +24,6 @@ pub const HELPER_DIRS: [&str; 2] = ["/usr/bin", "/usr/sbin"];
 #[must_use]
 pub fn helper(name: &str) -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("ENZIMOS_MOUNT_HELPER_DIR") {
-        // Test hook: tests point this at fixture helpers.
         let candidate = Path::new(&dir).join(name);
         return candidate.is_file().then_some(candidate);
     }
