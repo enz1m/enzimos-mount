@@ -112,6 +112,43 @@ async fn find(attributes: HashMap<&str, &str>) -> Option<Secret> {
     .flatten()
 }
 
+const DRIVE_SCHEMA: &str = "org.enzimos.Mount.EncryptedVolume";
+
+pub(super) async fn drive_secret(identity: &str) -> Option<Secret> {
+    find(HashMap::from([
+        ("xdg:schema", DRIVE_SCHEMA),
+        ("volume", identity),
+    ]))
+    .await
+}
+
+pub(super) async fn remember_drive(identity: &str, label: &str, secret: &Secret) {
+    let attributes = HashMap::from([("xdg:schema", DRIVE_SCHEMA), ("volume", identity)]);
+    let title = crate::tr!("keyring-item-title", label = label);
+    if with_keyring(
+        async move |keyring| {
+            if keyring.is_locked().await.unwrap_or(false) {
+                keyring.unlock().await?;
+            }
+            keyring
+                .create_item(
+                    &title,
+                    &attributes,
+                    oo7::Secret::blob(secret.expose()),
+                    true,
+                )
+                .await?;
+            Ok(())
+        },
+        UNLOCK_TIMEOUT,
+    )
+    .await
+    .is_none()
+    {
+        crate::log!(warn, "could not save the drive passphrase");
+    }
+}
+
 /// The stored password for this account at this location, or for the same
 /// account on the same server.
 pub async fn lookup(account: &Account<'_>) -> Option<Secret> {

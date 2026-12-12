@@ -287,6 +287,15 @@ async fn run(proxy: &zbus::Proxy<'_>, command: &str, args: &Args) -> zbus::Resul
         }
         "format" => {
             let mut opts: HashMap<&str, Variant<'_>> = HashMap::new();
+            let json: String = proxy.call("List", &()).await?;
+            let snapshot: Snapshot = serde_json::from_str(&json).unwrap_or_default();
+            let target = snapshot
+                .items
+                .into_iter()
+                .find(|item| item.id == id())
+                .and_then(|item| item.format_target)
+                .unwrap_or_else(|| fail("Drive cannot be formatted"));
+            opts.insert("target", Variant::from(target));
             for (flag, key) in [("--type", "type"), ("--label", "label")] {
                 if let Some(Some(value)) = args.flags.get(flag) {
                     opts.insert(key, Variant::from(value.clone()));

@@ -60,6 +60,7 @@ password prompt. Use a timeout of at least 180 s, or none.
 | --- | --- |
 | `Mount(s id) → s path` | Mount and return the folder. Already mounted returns the folder. |
 | `MountWithCredentials(s id, s username, s domain, h secret, b remember) → s path` | Mount with a password in a sealed memfd (see below). With `remember`, the password is stored in the keyring and the location is saved. |
+| `UnlockWithKeyring(s id, h passphrase) → s path` | Save the passphrase after a successful unlock and mount. An empty memfd requests the saved passphrase for this drive and encrypted volume UUID. |
 | `Unlock(s id, h passphrase) → s path` | Unlock an encrypted drive and mount it. |
 | `Unmount(s id, b force)` | Unmount. Without `force`, open files give `Busy`, whose message names the programs holding them when they can be found. With `force`, the mount is detached, which also works for an unresponsive server. A network location the user unmounts is not reconnected automatically until it is mounted again or the session restarts. |
 | `Eject(s id)` | Unmount every volume of the drive (locking encrypted ones), then eject. For phones and network items this is `Unmount`. |
@@ -73,7 +74,8 @@ password prompt. Use a timeout of at least 180 s, or none.
 | `ListShares(s uri, s username, s domain, h secret) → s` | JSON list of `{name, comment, uri}` for an SMB server. The secret may be empty. |
 | `MountImage(s path) → s path` | Attach a disk image read-only and mount it. |
 | `AddCloud(s provider, s server) → s id` | Add a cloud drive. `provider` is one of `capabilities.cloud`; `server` is the Nextcloud address (`cloud.example.com`; `https://` is assumed, plain `http://` only for local addresses) and empty otherwise. Returns at once with the new identity, an item of kind `cloud` in state `signing_in`, while the sign-in opens in the person's browser (the OAuth services through rclone, Nextcloud through its Login Flow v2). When the person finishes, the item becomes a saved, auto-connecting cloud drive and is mounted; when they cancel or the sign-in fails or takes over ten minutes, the item disappears and a notification says why. Only one sign-in runs at a time (`Busy`). `RemoveLocation` cancels a sign-in or removes the account with its configuration and cache. |
-| `Format(s id, a{sv} options) → s id` | Quick-format a removable drive's volume. Options: `type` (s: `exfat`, `vfat` (FAT32), `ntfs` or `ext4`), `label` (s, within that file system's limits), `whole_drive` (b: erase the whole drive and create one volume on a new MBR partition table, for sticks with several or unusual partitions). Open files give `Busy`; internal disks give `Invalid`. Returns the identity of the formatted volume, which is left unmounted. ext4 volumes belong to the user. |
+| `FormatEncrypted(s id, a{sv} options, h passphrase) → s id` | As Format, with LUKS2 encryption. Supply a nonempty passphrase by sealed memfd. |
+| `Format(s id, a{sv} options) → s id` | Quick-format a removable drive's volume. Required: `target` (s: the item's opaque `format_target` captured before confirmation). Options: `type` (s: `exfat`, `vfat` (FAT16 or FAT32), `ntfs` or `ext4`), `label` (s, within that file system's limits), `whole_drive` (b: erase the whole drive and create one volume on a new MBR partition table, for sticks with several or unusual partitions). Open files give `Busy`; internal disks give `Invalid`. Returns the identity of the formatted volume, which is left unmounted. ext4 volumes belong to the user. |
 
 Property `Version` (u) is the snapshot schema version.
 

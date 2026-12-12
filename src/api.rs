@@ -172,6 +172,9 @@ pub struct Item {
     /// Drives: `Format` is possible (a removable drive that is not read-only).
     #[serde(default)]
     pub can_format: bool,
+    /// Opaque identity to return with Format, captured when the dialog opens.
+    #[serde(default)]
+    pub format_target: Option<String>,
     /// Drives: the file system type, e.g. `exfat`, `vfat`, `ntfs`, `ext4`.
     #[serde(default)]
     pub filesystem: Option<String>,
@@ -204,6 +207,7 @@ impl Item {
             free: None,
             capacity: None,
             can_format: false,
+            format_target: None,
             filesystem: None,
         }
     }

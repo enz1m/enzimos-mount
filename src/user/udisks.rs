@@ -169,10 +169,42 @@ pub fn block_id(path: &OwnedObjectPath) -> String {
     format!("block:{}", basename(path))
 }
 
+// Protect the entire drive even if the mounted volume is hidden, or is
+// the cleartext mapping of a partition with no mount point of its own.
+pub(super) fn protected_drives(objects: &Objects) -> std::collections::HashSet<OwnedObjectPath> {
+    let mut protected = std::collections::HashSet::new();
+    for o in objects.values() {
+        if !flag(o, "Swapspace", "Active")
+            && !mount_points(o).iter().any(|p| !is_media_mount(p))
+            && !matches!(
+                text(o, "Block", "IdType").as_str(),
+                "LVM2_member" | "linux_raid_member"
+            )
+        {
+            continue;
+        }
+        let mut block = o;
+        for _ in 0..objects.len() {
+            if let Some(drive) = object(block, "Block", "Drive") {
+                protected.insert(drive);
+            }
+            let Some(parent) = object(block, "Block", "CryptoBackingDevice")
+                .or_else(|| object(block, "Partition", "Table"))
+                .and_then(|path| objects.get(&path))
+            else {
+                break;
+            };
+            block = parent;
+        }
+    }
+    protected
+}
+
 /// The items UDisks2 objects describe for user `uid`.
 #[must_use]
 pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
     let mut out = Vec::new();
+    let protected = protected_drives(objects);
     let mut drives_with_items = std::collections::HashSet::new();
     // Sorted, so identities and order never depend on hash iteration.
     let mut sorted: Vec<(&OwnedObjectPath, &Interfaces)> = objects.iter().collect();
@@ -224,7 +256,7 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
         let points = fs_object.map(mount_points).unwrap_or_default();
         let removable = drive
             .is_some_and(|d| flag(d, "Drive", "Removable") || flag(d, "Drive", "MediaRemovable"));
-        if !removable && !is_loop && points.iter().any(|p| !is_media_mount(p)) {
+        if !is_loop && points.iter().any(|p| !is_media_mount(p)) {
             continue;
         }
         let bus = drive
@@ -295,17 +327,32 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
         item.can_mount = mount.is_none() && item.state != State::Locked;
         item.can_unmount = mount.is_some();
         item.mount_path = mount;
-        item.read_only = flag(o, "Block", "ReadOnly");
         let fs_type = text(o, "Block", "IdType");
+        item.read_only =
+            flag(o, "Block", "ReadOnly") || matches!(fs_type.as_str(), "hfs" | "hfsplus" | "apfs");
         item.filesystem = (!fs_type.is_empty()).then_some(fs_type);
         // Only drives that can be unplugged are formatted from here; internal
         // disks belong to Settings, behind an administrator.
-        item.can_format = removable && !is_loop && !optical && !item.read_only;
+        let safe = drive_path.as_ref().is_some_and(|p| !protected.contains(p));
+        item.can_format = safe && removable && !is_loop && !optical && !item.read_only;
         item.size = (size > 0).then_some(size);
         item.device = device(o);
         if let (Some(d), Some(dp)) = (drive, drive_path.as_ref()) {
-            item.can_eject = flag(d, "Drive", "Ejectable");
-            item.can_power_off = flag(d, "Drive", "CanPowerOff") && removable;
+            if item.can_format {
+                let serial = text(d, "Drive", "Serial");
+                if !serial.is_empty() && !serial.chars().any(char::is_control) {
+                    item.detail.push_str(&format!(" · {serial}"));
+                }
+                item.format_target = Some(format!(
+                    "{dp}:{}:{}:{size}:{}:{}",
+                    number(d, "Drive", "TimeDetected"),
+                    number(d, "Drive", "TimeMediaDetected"),
+                    text(o, "Partition", "UUID"),
+                    text(o, "Block", "IdUUID")
+                ));
+            }
+            item.can_eject = safe && flag(d, "Drive", "Ejectable");
+            item.can_power_off = safe && flag(d, "Drive", "CanPowerOff") && removable;
             item.drive = Some(format!("drive:{}", basename(dp)));
             drives_with_items.insert(dp.clone());
         }
@@ -452,10 +499,18 @@ impl Udisks {
             .map_err(map_error)
     }
 
-    fn format_options(fs: &str, label: &str) -> HashMap<&'static str, Variant<'static>> {
+    fn format_options(
+        fs: &str,
+        label: &str,
+        passphrase: Option<&str>,
+    ) -> HashMap<&'static str, Variant<'static>> {
         // No "tear-down": it also edits fstab/crypttab, which needs an
         // administrator; the caller closes what is open first.
         let mut options = Self::options();
+        if let Some(secret) = passphrase {
+            options.insert("encrypt.passphrase", Variant::from(secret.to_owned()));
+            options.insert("encrypt.type", Variant::from("luks2"));
+        }
         options.insert("update-partition-type", Variant::from(true));
         if !label.is_empty() {
             let label = if fs == "vfat" {
@@ -472,17 +527,36 @@ impl Udisks {
         options
     }
 
+    pub(super) async fn format_objects(&self, id: &str, target: &str) -> Result<Objects> {
+        let objects = self.objects().await?;
+        if !items(&objects, rustix::process::getuid().as_raw())
+            .iter()
+            .any(|item| {
+                item.id == id && item.can_format && item.format_target.as_deref() == Some(target)
+            })
+        {
+            return Err(Error::Invalid(crate::tr!("error-not-formattable")));
+        }
+        Ok(objects)
+    }
+
     /// Quick-format the block object `path` (a partition, or a drive
     /// without a partition table) as `fs`.
     ///
     /// # Errors
     /// UDisks2 refusals.
-    pub async fn format_volume(&self, path: &str, fs: &str, label: &str) -> Result<()> {
+    pub async fn format_volume(
+        &self,
+        path: &str,
+        fs: &str,
+        label: &str,
+        passphrase: Option<&str>,
+    ) -> Result<()> {
         self.call_long::<_, ()>(
             path,
             "Block",
             "Format",
-            &(fs, Self::format_options(fs, label)),
+            &(fs, Self::format_options(fs, label, passphrase)),
         )
         .await
     }
@@ -493,9 +567,37 @@ impl Udisks {
     ///
     /// # Errors
     /// UDisks2 refusals.
-    pub async fn format_drive(&self, disk: &str, fs: &str, label: &str) -> Result<String> {
+    pub async fn format_drive(
+        &self,
+        disk: &str,
+        confirmed: &Objects,
+        fs: &str,
+        label: &str,
+        passphrase: Option<&str>,
+    ) -> Result<String> {
+        let identity = |objects: &Objects| {
+            let block = objects.iter().find(|(p, _)| p.as_str() == disk)?.1;
+            let drive = object(block, "Block", "Drive")?;
+            let d = objects.get(&drive)?;
+            if protected_drives(objects).contains(&drive)
+                || flag(block, "Block", "ReadOnly")
+                || !(flag(d, "Drive", "Removable") || flag(d, "Drive", "MediaRemovable"))
+            {
+                return None;
+            }
+            Some((
+                drive,
+                number(d, "Drive", "TimeDetected"),
+                number(d, "Drive", "TimeMediaDetected"),
+            ))
+        };
+        let original = identity(confirmed)
+            .ok_or_else(|| Error::Invalid(crate::tr!("error-not-formattable")))?;
         self.call_long::<_, ()>(disk, "Block", "Format", &("dos", Self::options()))
             .await?;
+        if identity(&self.objects().await?) != Some(original) {
+            return Err(Error::Invalid(crate::tr!("error-not-formattable")));
+        }
         let kind = FORMATS
             .iter()
             .find(|(name, _)| *name == fs)
@@ -512,7 +614,7 @@ impl Udisks {
                     "",
                     Self::options(),
                     fs,
-                    Self::format_options(fs, label),
+                    Self::format_options(fs, label, passphrase),
                 ),
             )
             .await?;
@@ -524,8 +626,30 @@ impl Udisks {
     /// # Errors
     /// UDisks2 failures, mapped.
     pub async fn mount(&self, path: &str) -> Result<PathBuf> {
+        let objects = self.objects().await?;
+        let mut options = Self::options();
+        let block = objects
+            .iter()
+            .find(|(p, _)| p.as_str() == path)
+            .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?
+            .1;
+        let clear = object(block, "Encrypted", "CleartextDevice");
+        let (path, block) = if let Some(clear) = &clear {
+            (
+                clear.as_str(),
+                objects
+                    .get(clear)
+                    .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?,
+            )
+        } else {
+            (path, block)
+        };
+        let kind = text(block, "Block", "IdType");
+        if matches!(kind.as_str(), "hfs" | "hfsplus" | "apfs") {
+            options.insert("options", Variant::from("ro"));
+        }
         match self
-            .call::<_, String>(path, "Filesystem", "Mount", &(Self::options(),))
+            .call::<_, String>(path, "Filesystem", "Mount", &(options,))
             .await
         {
             Ok(point) => Ok(PathBuf::from(point)),
@@ -556,6 +680,25 @@ impl Udisks {
             Err(Error::Failed(message)) if message.contains("not mounted") => Ok(()),
             other => other,
         }
+    }
+
+    pub(super) async fn encrypted_identity(&self, path: &str) -> Result<String> {
+        let objects = self.objects().await?;
+        let missing = || Error::Invalid(crate::tr!("error-drive-gone"));
+        let block = objects
+            .iter()
+            .find(|(p, _)| p.as_str() == path)
+            .ok_or_else(missing)?
+            .1;
+        let uuid = text(block, "Block", "IdUUID");
+        if !has(block, "Encrypted")
+            || uuid.is_empty()
+            || !uuid.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+        {
+            return Err(missing());
+        }
+        let drive = object(block, "Block", "Drive").ok_or_else(missing)?;
+        Ok(format!("{drive}:{uuid}"))
     }
 
     /// Unlock the encrypted block `path`; returns the cleartext object path.
@@ -666,7 +809,7 @@ impl Udisks {
 /// that is not a partition).
 #[must_use]
 pub fn whole_disk(objects: &Objects, drive: &str) -> Option<String> {
-    let mut found: Vec<&OwnedObjectPath> = objects
+    let found: Vec<&OwnedObjectPath> = objects
         .iter()
         .filter(|(_, o)| {
             has(o, "Block")
@@ -675,7 +818,10 @@ pub fn whole_disk(objects: &Objects, drive: &str) -> Option<String> {
         })
         .map(|(path, _)| path)
         .collect();
-    found.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+
+    if found.len() != 1 {
+        return None;
+    }
     found.first().map(ToString::to_string)
 }
 
@@ -826,6 +972,40 @@ mod tests {
         objects.insert(path("/org/freedesktop/UDisks2/block_devices/sdb2"), locked);
 
         let items = items(&objects, 1000);
+        let before = items.iter().find(|v| v.id == "block:sdb1").unwrap();
+        assert!(before.can_format && before.format_target.is_some());
+        let drive = path("/org/freedesktop/UDisks2/drives/Stick");
+        objects
+            .get_mut(&drive)
+            .unwrap()
+            .get_mut("org.freedesktop.UDisks2.Drive")
+            .unwrap()
+            .insert("TimeDetected".into(), OwnedVariant::from(42u64));
+        let replaced = super::items(&objects, 1000);
+        assert_ne!(
+            before.format_target,
+            replaced
+                .iter()
+                .find(|v| v.id == "block:sdb1")
+                .unwrap()
+                .format_target
+        );
+        objects.insert(
+            path("/clear"),
+            obj(&[
+                (
+                    "Block",
+                    &[(
+                        "CryptoBackingDevice",
+                        Variant::from(path("/org/freedesktop/UDisks2/block_devices/sdb2")),
+                    )],
+                ),
+                ("Filesystem", &[("MountPoints", points(&["/"]))]),
+            ]),
+        );
+        let boot = super::items(&objects, 1000);
+        let sibling = boot.iter().find(|v| v.id == "block:sdb1").unwrap();
+        assert!(!sibling.can_format && !sibling.can_power_off && sibling.format_target.is_none());
         let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
         assert!(
             !ids.contains(&"block:sda2"),

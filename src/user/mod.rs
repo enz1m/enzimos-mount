@@ -452,24 +452,58 @@ impl Daemon {
     /// # Errors
     /// [`Error::AuthFailed`] for a wrong passphrase.
     pub async fn unlock(&self, id: &str, passphrase: &Secret) -> Result<PathBuf> {
+        self.unlock_drive(id, passphrase, false).await
+    }
+
+    async fn unlock_drive(&self, id: &str, passphrase: &Secret, keyring: bool) -> Result<PathBuf> {
         let path = udisks::object_path(id)
             .filter(|_| id.starts_with("block:"))
             .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
         let _guard = self.begin(id)?;
         let udisks = self.udisks()?;
-        let cleartext = udisks.unlock(&path, passphrase).await?;
+        let identity = if keyring {
+            Some(udisks.encrypted_identity(&path).await?)
+        } else {
+            None
+        };
+        let saved;
+        let secret = if let Some(identity) = &identity
+            && passphrase.is_empty()
+        {
+            saved = keyring::drive_secret(identity)
+                .await
+                .ok_or_else(|| Error::AuthFailed(crate::tr!("error-passphrase-refused")))?;
+            if &udisks.encrypted_identity(&path).await? != identity {
+                return Err(Error::NotFound(crate::tr!("error-drive-gone")));
+            }
+            &saved
+        } else {
+            passphrase
+        };
+        let cleartext = udisks.unlock(&path, secret).await?;
         // The file system interface can appear a moment after unlocking.
         let mut last = Error::Failed(crate::tr!("error-no-filesystem"));
         for _ in 0..20 {
             match udisks.mount(&cleartext).await {
                 Ok(point) => {
                     self.refresh_drives().await;
+                    if let Some(identity) = identity
+                        && !passphrase.is_empty()
+                    {
+                        let label = self.label(id);
+                        let secret = passphrase.clone();
+                        tokio::spawn(async move {
+                            keyring::remember_drive(&identity, &label, &secret).await;
+                        });
+                    }
                     return Ok(point);
                 }
                 Err(error) => last = error,
             }
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
+        let _ = udisks.lock(&path).await;
+        self.refresh_drives().await;
         Err(last)
     }
 
@@ -1368,7 +1402,10 @@ impl Daemon {
     pub async fn unmount(&self, id: &str, force: bool) -> Result<()> {
         let _guard = self.begin(id)?;
         if id.starts_with("block:") {
-            return self.unmount_block(id, force).await;
+            self.set_overlay(id, Some(State::Unmounting));
+            let result = self.unmount_block(id, force).await;
+            self.set_overlay(id, None);
+            return result;
         }
         // A location the user disconnects stays disconnected until they
         // connect it again (or log in again), even if it auto-connects.
@@ -1447,7 +1484,12 @@ impl Daemon {
                 .and_then(|v| zbus::OwnedObjectPath::try_from(v.try_clone().ok()?).ok())
                 .filter(|p| p.as_str() != "/")
             {
-                udisks.unmount(clear.as_str(), force).await?;
+                if objects
+                    .get(&clear)
+                    .is_some_and(|c| !udisks::mount_points(c).is_empty())
+                {
+                    udisks.unmount(clear.as_str(), force).await?;
+                }
                 return udisks.lock(&path).await;
             }
             return Ok(());
@@ -1492,21 +1534,41 @@ impl Daemon {
             .drive
             .clone()
             .ok_or_else(|| Error::Invalid(crate::tr!("error-not-removable")))?;
-        for sibling in snapshot
-            .items
-            .iter()
-            .filter(|i| i.drive.as_deref() == Some(drive.as_str()) && i.id.starts_with("block:"))
-        {
-            if sibling.mount_path.is_some() || sibling.state == State::Mounted {
-                self.unmount(&sibling.id, false).await?;
-            } else if sibling.state != State::Locked {
-                // An unlocked but unmounted encrypted volume is locked by unmount_block.
-                let _ = self.unmount(&sibling.id, false).await;
-            }
+        if !item.can_eject && !item.can_power_off && !matches!(item.kind, Kind::Card | Kind::Usb) {
+            return Err(Error::Invalid(crate::tr!("error-not-removable")));
         }
         let udisks = self.udisks()?;
         let drive_path = udisks::object_path(&drive)
             .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
+        let objects = udisks.objects().await?;
+        if udisks::protected_drives(&objects)
+            .iter()
+            .any(|p| p.as_str() == drive_path)
+        {
+            return Err(Error::Invalid(crate::tr!("error-not-removable")));
+        }
+        let current = udisks::items(&objects, rustix::process::getuid().as_raw());
+        if !current
+            .iter()
+            .any(|v| v.id == id && v.drive == item.drive && v.format_target == item.format_target)
+        {
+            return Err(Error::NotFound(crate::tr!("error-drive-gone")));
+        }
+        for sibling in current
+            .iter()
+            .filter(|i| i.drive.as_deref() == Some(drive.as_str()) && i.id.starts_with("block:"))
+        {
+            if sibling.mount_path.is_some()
+                || sibling.state == State::Mounted
+                || (sibling.state != State::Locked
+                    && matches!(
+                        sibling.filesystem.as_deref(),
+                        Some("crypto_LUKS" | "BitLocker")
+                    ))
+            {
+                self.unmount(&sibling.id, false).await?;
+            }
+        }
         // USB sticks and disks have no media to eject: powering the drive
         // off is what "eject" means for them. Without either, unmounting
         // every volume is all that can be done.
@@ -1533,7 +1595,14 @@ impl Daemon {
         &self,
         id: &str,
         options: &HashMap<String, OwnedVariant>,
+        passphrase: Option<&Secret>,
     ) -> Result<String> {
+        let passphrase = passphrase
+            .map(|s| s.as_text().map_err(Error::Invalid))
+            .transpose()?;
+        if passphrase == Some("") {
+            return Err(Error::Invalid(crate::tr!("error-passphrase-refused")));
+        }
         let text = |key: &str| {
             options
                 .get(key)
@@ -1561,13 +1630,16 @@ impl Daemon {
             .iter()
             .find(|i| i.id == id)
             .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
-        if !item.can_format {
+        let target = text("target");
+        if !item.can_format || item.format_target.as_deref() != Some(&target) {
             return Err(Error::Invalid(crate::tr!("error-not-formattable")));
         }
         let drive = item
             .drive
             .clone()
             .ok_or_else(|| Error::Invalid(crate::tr!("error-not-formattable")))?;
+        let udisks = self.udisks()?;
+        udisks.format_objects(id, &target).await?;
         // Close what is open first (unmounting locks unlocked encrypted
         // volumes too), so open files give a Busy naming the programs.
         let affected: Vec<&Item> = snapshot
@@ -1582,25 +1654,29 @@ impl Daemon {
             })
             .collect();
         for volume in &affected {
-            if volume.mount_path.is_some() || volume.state == State::Mounted {
-                self.unmount(&volume.id, false).await?;
-            } else if volume.state != State::Locked
-                && volume.filesystem.as_deref() == Some("crypto_LUKS")
+            if volume.mount_path.is_some()
+                || volume.state == State::Mounted
+                || (volume.state != State::Locked
+                    && matches!(
+                        volume.filesystem.as_deref(),
+                        Some("crypto_LUKS" | "BitLocker")
+                    ))
             {
-                let _ = self.unmount(&volume.id, false).await;
+                self.unmount(&volume.id, false).await?;
             }
         }
         let _guard = self.begin(id)?;
         self.set_overlay(id, Some(State::Formatting));
-        let udisks = self.udisks()?;
         let result = async {
+            let objects = udisks.format_objects(id, &target).await?;
             if whole {
                 let drive_path = udisks::object_path(&drive)
                     .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
-                let objects = udisks.objects().await?;
                 let disk = udisks::whole_disk(&objects, &drive_path)
                     .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
-                let created = udisks.format_drive(&disk, &fs, &label).await?;
+                let created = udisks
+                    .format_drive(&disk, &objects, &fs, &label, passphrase)
+                    .await?;
                 Ok(udisks::block_id(
                     &OwnedObjectPath::try_from(created)
                         .map_err(|e| Error::Failed(e.to_string()))?,
@@ -1609,7 +1685,7 @@ impl Daemon {
                 let path = udisks::object_path(id)
                     .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
                 udisks
-                    .format_volume(&path, &fs, &label)
+                    .format_volume(&path, &fs, &label, passphrase)
                     .await
                     .map(|()| id.to_owned())
             }
@@ -2945,6 +3021,15 @@ impl Interface {
             .map(|p| p.to_string_lossy().into_owned())
     }
 
+    /// Save a verified passphrase, or use the saved one for an empty descriptor.
+    async fn unlock_with_keyring(&self, id: String, passphrase: OwnedFd) -> Result<String> {
+        let secret = crate::secret::from_fd(&passphrase).map_err(Error::Invalid)?;
+        self.daemon
+            .unlock_drive(&id, &secret, true)
+            .await
+            .map(|p| p.to_string_lossy().into_owned())
+    }
+
     /// Unmount; `force` detaches even with open files or a dead server.
     async fn unmount(&self, id: String, force: bool) -> Result<()> {
         self.daemon.unmount(&id, force).await
@@ -2968,7 +3053,18 @@ impl Interface {
 
     /// Quick-format a removable drive (see [`Daemon::format`]).
     async fn format(&self, id: String, options: HashMap<String, OwnedVariant>) -> Result<String> {
-        self.daemon.format(&id, &options).await
+        self.daemon.format(&id, &options, None).await
+    }
+
+    /// Format with a new LUKS passphrase supplied by sealed file descriptor.
+    async fn format_encrypted(
+        &self,
+        id: String,
+        options: HashMap<String, OwnedVariant>,
+        passphrase: OwnedFd,
+    ) -> Result<String> {
+        let secret = crate::secret::from_fd(&passphrase).map_err(Error::Invalid)?;
+        self.daemon.format(&id, &options, Some(&secret)).await
     }
 
     /// Add a network location; options: `save`, `auto_connect`, `smb_version`.
