@@ -427,6 +427,13 @@ impl Daemon {
             return Ok(path);
         }
         if item.state == State::Locked {
+            if item
+                .filesystem
+                .as_deref()
+                .is_some_and(|fs| fs.eq_ignore_ascii_case("BitLocker"))
+            {
+                return Err(Error::Invalid(udisks::bitlocker_message()));
+            }
             return Err(Error::Invalid(crate::tr!("error-unlock-first")));
         }
         let path = udisks::object_path(id)
@@ -480,7 +487,21 @@ impl Daemon {
         } else {
             passphrase
         };
-        let cleartext = udisks.unlock(&path, secret).await?;
+        let cleartext = udisks.unlock(&path, secret).await.map_err(|error| {
+            if matches!(
+                error,
+                Error::Failed(_) | Error::Unsupported(_) | Error::AuthFailed(_)
+            ) && self.snapshot().items.iter().any(|i| {
+                i.id == id
+                    && i.filesystem
+                        .as_deref()
+                        .is_some_and(|fs| fs.eq_ignore_ascii_case("BitLocker"))
+            }) {
+                Error::AuthFailed(udisks::bitlocker_message())
+            } else {
+                error
+            }
+        })?;
         // The file system interface can appear a moment after unlocking.
         let mut last = Error::Failed(crate::tr!("error-no-filesystem"));
         for _ in 0..20 {

@@ -200,6 +200,11 @@ pub(super) fn protected_drives(objects: &Objects) -> std::collections::HashSet<O
     protected
 }
 
+pub(super) fn bitlocker_message() -> String {
+    "This drive is BitLocker-encrypted. Unlock it with its BitLocker password or recovery key."
+        .into()
+}
+
 /// The items UDisks2 objects describe for user `uid`.
 #[must_use]
 pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
@@ -216,7 +221,9 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
         {
             continue;
         }
-        let encrypted = has(o, "Encrypted");
+        let fs_type = text(o, "Block", "IdType");
+        let bitlocker = fs_type.eq_ignore_ascii_case("BitLocker");
+        let encrypted = has(o, "Encrypted") || bitlocker;
         let cleartext = if encrypted {
             object(o, "Encrypted", "CleartextDevice").and_then(|p| objects.get(&p))
         } else {
@@ -224,7 +231,7 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
         };
         let fs_object = if encrypted { cleartext } else { Some(o) };
         let filesystem = fs_object.is_some_and(|f| has(f, "Filesystem"));
-        if !filesystem && !encrypted {
+        if !filesystem && !encrypted && fs_type != "apfs" {
             continue;
         }
         if has(o, "Swapspace") || text(o, "Block", "IdType") == "swap" {
@@ -324,12 +331,22 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
         } else {
             State::Unmounted
         };
-        item.can_mount = mount.is_none() && item.state != State::Locked;
+        let apfs = fs_object.is_some_and(|f| text(f, "Block", "IdType") == "apfs");
+        if apfs {
+            item.label.push_str(" · APFS (read-only)");
+        } else if bitlocker && cleartext.is_none() {
+            item.label.push_str(" · BitLocker-encrypted");
+            if !has(o, "Encrypted") {
+                item.state = State::Failed {
+                    reason: bitlocker_message(),
+                };
+            }
+        }
+        item.can_mount = mount.is_none() && filesystem && item.state != State::Locked;
         item.can_unmount = mount.is_some();
         item.mount_path = mount;
-        let fs_type = text(o, "Block", "IdType");
         item.read_only =
-            flag(o, "Block", "ReadOnly") || matches!(fs_type.as_str(), "hfs" | "hfsplus" | "apfs");
+            apfs || flag(o, "Block", "ReadOnly") || matches!(fs_type.as_str(), "hfs" | "hfsplus");
         item.filesystem = (!fs_type.is_empty()).then_some(fs_type);
         // Only drives that can be unplugged are formatted from here; internal
         // disks belong to Settings, behind an administrator.
@@ -645,6 +662,9 @@ impl Udisks {
             (path, block)
         };
         let kind = text(block, "Block", "IdType");
+        if kind.eq_ignore_ascii_case("BitLocker") {
+            return Err(Error::Invalid(bitlocker_message()));
+        }
         if matches!(kind.as_str(), "hfs" | "hfsplus" | "apfs") {
             options.insert("options", Variant::from("ro"));
         }
@@ -874,6 +894,31 @@ mod tests {
                 })
                 .collect::<Vec<_>>(),
         )
+    }
+
+    #[test]
+    fn apple_volumes_and_bitlocker_without_unlock_support_are_identified() {
+        for (kind, interface) in [
+            ("apfs", "Filesystem"),
+            ("apfs", "Partition"),
+            ("BitLocker", "Partition"),
+            ("BitLocker", "Encrypted"),
+        ] {
+            let block = obj(&[
+                ("Block", &[("IdType", Variant::from(kind))]),
+                (interface, &[]),
+            ]);
+            let objects =
+                HashMap::from([(path("/org/freedesktop/UDisks2/block_devices/test"), block)]);
+            let item = items(&objects, 1000).pop().unwrap();
+            assert_eq!(item.can_mount, interface == "Filesystem");
+            if kind == "apfs" {
+                assert!(item.read_only && !item.can_format && item.label.contains("read-only"));
+            } else {
+                assert!(item.label.contains("BitLocker"));
+                assert_eq!(item.state == State::Locked, interface == "Encrypted");
+            }
+        }
     }
 
     #[test]
