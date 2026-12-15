@@ -2,8 +2,8 @@
 [Unit]
 Description=enzimOS drives, phones and network locations
 Documentation=file:///usr/share/doc/enzimos-mount/README.md
-PartOf=enzui-session.target
-After=enzui-session.target
+PartOf=enzimos-session.target
+After=enzimos-session.target
 
 [Service]
 Type=dbus

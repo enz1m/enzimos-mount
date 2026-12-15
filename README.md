@@ -49,7 +49,7 @@ Apple's media service (AFC) exposes, which is usually the photos.
   - It owns the user's network locations and their passwords, kept in the
     Secret Service (oo7 on enzimOS, unlocked at login by `pam_oo7`).
   - It supervises the FUSE helpers.
-  - It starts with the enzUI session (`enzui-session.target`), and on other
+  - It starts with the enzUI session (`enzimos-session.target`), and on other
     desktops through D-Bus activation.
 * **`enzimos-mount-system`**: the root service `dev.enzim.MountSystem1`.
   - It is D-Bus activated and exits after 60 s idle.
