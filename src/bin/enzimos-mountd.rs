@@ -1,4 +1,4 @@
-//! Session service `org.enzimos.Mount1`: drives, phones and network locations.
+//! Session service `dev.enzim.Mount1`: drives, phones and network locations.
 
 fn main() {
     if std::env::args().len() > 1 {

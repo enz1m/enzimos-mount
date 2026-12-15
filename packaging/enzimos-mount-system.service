@@ -5,7 +5,7 @@ Documentation=file:///usr/share/doc/enzimos-mount/README.md
 
 [Service]
 Type=dbus
-BusName=org.enzimos.MountSystem1
+BusName=dev.enzim.MountSystem1
 ExecStart=/usr/lib/enzimos-mount/enzimos-mount-system
 # Mounts must land in the host's mount namespace, so no option that gives the
 # service a private namespace (ProtectSystem, PrivateTmp, ProtectHome, ...).

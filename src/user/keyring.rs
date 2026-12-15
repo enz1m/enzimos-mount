@@ -15,7 +15,7 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 
 /// Secret Service schema for saved location passwords.
-pub const SCHEMA: &str = "org.enzimos.Mount.Password";
+pub const SCHEMA: &str = "dev.enzim.Mount.Password";
 const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 const UNLOCK_TIMEOUT: Duration = Duration::from_secs(90);
 
@@ -112,7 +112,7 @@ async fn find(attributes: HashMap<&str, &str>) -> Option<Secret> {
     .flatten()
 }
 
-const DRIVE_SCHEMA: &str = "org.enzimos.Mount.EncryptedVolume";
+const DRIVE_SCHEMA: &str = "dev.enzim.Mount.EncryptedVolume";
 
 pub(super) async fn drive_secret(identity: &str) -> Option<Secret> {
     find(HashMap::from([

@@ -4,7 +4,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <policyconfig>
   <vendor>enzimOS</vendor>
-  <action id="org.enzimos.mount.user-mount">
+  <action id="dev.enzim.mount.user-mount">
     <description>Mount a network share or phone for yourself</description>
     <description xml:lang="es">Montar un recurso compartido de red o un teléfono para ti</description>
     <message>Authentication is required to mount a network share or phone</message>
@@ -15,7 +15,7 @@
       <allow_active>yes</allow_active>
     </defaults>
   </action>
-  <action id="org.enzimos.mount.boot-mount">
+  <action id="dev.enzim.mount.boot-mount">
     <description>Mount a network share at startup</description>
     <description xml:lang="es">Montar un recurso compartido de red al iniciar</description>
     <message>Authentication is required to mount “$(share)” on $(server) every time the computer starts</message>
@@ -27,7 +27,7 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
-  <action id="org.enzimos.mount.smb1">
+  <action id="dev.enzim.mount.smb1">
     <description>Connect to a server with the old SMB1 protocol</description>
     <description xml:lang="es">Conectarse a un servidor con el protocolo antiguo SMB1</description>
     <message>Authentication is required to allow the old, less secure SMB1 protocol for $(server)</message>

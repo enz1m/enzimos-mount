@@ -1,4 +1,4 @@
-//! Root service `org.enzimos.MountSystem1`; D-Bus activated, exits when idle.
+//! Root service `dev.enzim.MountSystem1`; D-Bus activated, exits when idle.
 //!
 //! `--boot` mounts the stored startup shares in the background and exits when
 //! all are mounted (enzimos-mount-boot.service); `--unmount-all` detaches every

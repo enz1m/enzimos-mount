@@ -12,16 +12,16 @@ use std::path::PathBuf;
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// Well-known session bus name of the user service.
-pub const BUS_NAME: &str = "org.enzimos.Mount1";
+pub const BUS_NAME: &str = "dev.enzim.Mount1";
 /// Object path of the user service.
-pub const OBJECT_PATH: &str = "/org/enzimos/Mount1";
+pub const OBJECT_PATH: &str = "/dev/enzim/Mount1";
 /// Interface name of the user service.
-pub const INTERFACE: &str = "org.enzimos.Mount1";
+pub const INTERFACE: &str = "dev.enzim.Mount1";
 
 /// Well-known system bus name of the root service.
-pub const SYSTEM_BUS_NAME: &str = "org.enzimos.MountSystem1";
+pub const SYSTEM_BUS_NAME: &str = "dev.enzim.MountSystem1";
 /// Object path of the root service.
-pub const SYSTEM_OBJECT_PATH: &str = "/org/enzimos/MountSystem1";
+pub const SYSTEM_OBJECT_PATH: &str = "/dev/enzim/MountSystem1";
 
 /// Everything the user can open, mount or eject, at one moment.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -213,42 +213,42 @@ impl Item {
     }
 }
 
-/// D-Bus error names returned by `org.enzimos.Mount1`. The message carries a
+/// D-Bus error names returned by `dev.enzim.Mount1`. The message carries a
 /// user-presentable sentence; for [`NEEDS_CREDENTIALS`] and
 /// [`HOST_KEY_UNKNOWN`] it is a JSON object instead (see `docs/API.md`).
 pub mod errors {
     /// The location needs a user name and password.
-    pub const NEEDS_CREDENTIALS: &str = "org.enzimos.Mount1.Error.NeedsCredentials";
+    pub const NEEDS_CREDENTIALS: &str = "dev.enzim.Mount1.Error.NeedsCredentials";
     /// The supplied credentials were refused.
-    pub const AUTH_FAILED: &str = "org.enzimos.Mount1.Error.AuthFailed";
+    pub const AUTH_FAILED: &str = "dev.enzim.Mount1.Error.AuthFailed";
     /// An SFTP server's key is not yet trusted.
-    pub const HOST_KEY_UNKNOWN: &str = "org.enzimos.Mount1.Error.HostKeyUnknown";
+    pub const HOST_KEY_UNKNOWN: &str = "dev.enzim.Mount1.Error.HostKeyUnknown";
     /// An SFTP server's key changed since it was trusted.
-    pub const HOST_KEY_CHANGED: &str = "org.enzimos.Mount1.Error.HostKeyChanged";
+    pub const HOST_KEY_CHANGED: &str = "dev.enzim.Mount1.Error.HostKeyChanged";
     /// The server or device did not answer.
-    pub const UNREACHABLE: &str = "org.enzimos.Mount1.Error.Unreachable";
+    pub const UNREACHABLE: &str = "dev.enzim.Mount1.Error.Unreachable";
     /// The operation did not finish within its time limit.
-    pub const TIMEOUT: &str = "org.enzimos.Mount1.Error.Timeout";
+    pub const TIMEOUT: &str = "dev.enzim.Mount1.Error.Timeout";
     /// Files are still open on the mount.
-    pub const BUSY: &str = "org.enzimos.Mount1.Error.Busy";
+    pub const BUSY: &str = "dev.enzim.Mount1.Error.Busy";
     /// No item has that identity.
-    pub const NOT_FOUND: &str = "org.enzimos.Mount1.Error.NotFound";
+    pub const NOT_FOUND: &str = "dev.enzim.Mount1.Error.NotFound";
     /// This system lacks the helper the item needs.
-    pub const UNSUPPORTED: &str = "org.enzimos.Mount1.Error.Unsupported";
+    pub const UNSUPPORTED: &str = "dev.enzim.Mount1.Error.Unsupported";
     /// The user or policy refused authorization.
-    pub const NOT_AUTHORIZED: &str = "org.enzimos.Mount1.Error.NotAuthorized";
+    pub const NOT_AUTHORIZED: &str = "dev.enzim.Mount1.Error.NotAuthorized";
     /// The phone must be unlocked or must trust this computer.
-    pub const DEVICE_LOCKED: &str = "org.enzimos.Mount1.Error.DeviceLocked";
+    pub const DEVICE_LOCKED: &str = "dev.enzim.Mount1.Error.DeviceLocked";
     /// A request was malformed.
-    pub const INVALID: &str = "org.enzimos.Mount1.Error.Invalid";
+    pub const INVALID: &str = "dev.enzim.Mount1.Error.Invalid";
     /// A server address without a share: the message is JSON
     /// `{id, shares: [Share]}`; pick one and mount that.
-    pub const CHOOSE_SHARE: &str = "org.enzimos.Mount1.Error.ChooseShare";
+    pub const CHOOSE_SHARE: &str = "dev.enzim.Mount1.Error.ChooseShare";
     /// The SMB server only speaks an older protocol; offer `smb_version`
     /// `1.0` (less secure) to the user.
-    pub const PROTOCOL_MISMATCH: &str = "org.enzimos.Mount1.Error.ProtocolMismatch";
+    pub const PROTOCOL_MISMATCH: &str = "dev.enzim.Mount1.Error.ProtocolMismatch";
     /// Anything else.
-    pub const FAILED: &str = "org.enzimos.Mount1.Error.Failed";
+    pub const FAILED: &str = "dev.enzim.Mount1.Error.Failed";
 }
 
 /// Body of a [`errors::NEEDS_CREDENTIALS`] error.

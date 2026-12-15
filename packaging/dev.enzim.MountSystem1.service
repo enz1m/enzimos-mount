@@ -1,5 +1,5 @@
 [D-BUS Service]
-Name=org.enzimos.MountSystem1
+Name=dev.enzim.MountSystem1
 Exec=/bin/false
 User=root
 SystemdService=enzimos-mount-system.service

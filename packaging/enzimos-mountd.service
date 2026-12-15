@@ -7,7 +7,7 @@ After=enzui-session.target
 
 [Service]
 Type=dbus
-BusName=org.enzimos.Mount1
+BusName=dev.enzim.Mount1
 ExecStart=/usr/lib/enzimos-mount/enzimos-mountd
 # FUSE helpers (phones, SFTP, WebDAV) run inside this unit; the limits bound
 # the whole tree so a misbehaving server cannot take the session's memory.

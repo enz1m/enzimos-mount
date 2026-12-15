@@ -1,6 +1,6 @@
-# org.enzimos.Mount1
+# dev.enzim.Mount1
 
-Session bus, object `/org/enzimos/Mount1`, interface `org.enzimos.Mount1`.
+Session bus, object `/dev/enzim/Mount1`, interface `dev.enzim.Mount1`.
 The service is D-Bus activatable. Clients must allow long method calls: a
 mount can wait up to about 45 s for a server and longer for a polkit
 password prompt. Use a timeout of at least 180 s, or none.
@@ -67,7 +67,7 @@ password prompt. Use a timeout of at least 180 s, or none.
 | `SafelyRemove(s id)` | Same, then power the drive off. |
 | `AddLocation(s uri, s label, a{sv} options) → s id` | Add a network location, or update the existing one with the same address. Options: `save` (b), `auto_connect` (b, implies `save`), `smb_version` (s: `1.0`…`3.1.1` or `default`). |
 | `UpdateLocation(s id, a{sv} options)` | Options as above, plus `label` (s), `username` (s) and `forget_password` (b). Clears a paused automatic connection. |
-| `SetMountAtBoot(s id, b enabled, h secret)` | Mount an SMB/NFS location at startup, before anyone logs in. It implies `save` and `auto_connect`. Enabling asks for administrator approval (polkit `org.enzimos.mount.boot-mount`, `auth_admin`). The secret may be empty to use the remembered password; without one the call answers `NeedsCredentials`. The root service keeps the password encrypted with `systemd-creds`. Disabling needs no approval. |
+| `SetMountAtBoot(s id, b enabled, h secret)` | Mount an SMB/NFS location at startup, before anyone logs in. It implies `save` and `auto_connect`. Enabling asks for administrator approval (polkit `dev.enzim.mount.boot-mount`, `auth_admin`). The secret may be empty to use the remembered password; without one the call answers `NeedsCredentials`. The root service keeps the password encrypted with `systemd-creds`. Disabling needs no approval. |
 | `RemoveLocation(s id)` | Unmount (refused while busy), forget the remembered password, remove. |
 | `TrustHostKey(s id, as fingerprints)` | Trust the SFTP server keys with these `SHA256:` fingerprints. The server is scanned again and only matching keys are stored. |
 | `Discover() → s` | JSON list of `{name, uri, source}` found by mDNS and WS-Discovery in about 3 s. |
@@ -100,7 +100,7 @@ anything else. An empty memfd means "no password".
 
 ## Errors
 
-Names are `org.enzimos.Mount1.Error.<Name>`. The message is a sentence you
+Names are `dev.enzim.Mount1.Error.<Name>`. The message is a sentence you
 can show to the user, in the session language, except where noted.
 
 | Name | Meaning |
@@ -117,10 +117,10 @@ can show to the user, in the session language, except where noted.
 | `ProtocolMismatch` | The SMB server only speaks SMB1. Offer the user `UpdateLocation(id, {smb_version: "1.0"})`, explaining that it is less secure, then mount again. The first such mount asks for administrator approval. |
 | `NotFound`, `Invalid`, `Failed` | As named. |
 
-# org.enzimos.MountSystem1 (internal)
+# dev.enzim.MountSystem1 (internal)
 
 System bus, root-only owner, used by `enzimos-mountd`. Methods that change
-anything check the caller with polkit (`org.enzimos.mount.user-mount`); the
+anything check the caller with polkit (`dev.enzim.mount.user-mount`); the
 others only return the caller's own data. Error messages are sent as message
 identifiers with arguments, which `enzimos-mountd` translates; this interface
 is not for other clients.
@@ -128,7 +128,7 @@ is not for other clients.
 * `MountSmb(a{sv} params, h secret) → s path`. Params are `host`, `share`,
   `path`, `port`, `username`, `domain`, `version` and `label`. With `version`
   `1.0`, the first mount of that server by that user also needs
-  `org.enzimos.mount.smb1` (administrator).
+  `dev.enzim.mount.smb1` (administrator).
 * `MountNfs(a{sv} params) → s path`.
 * `PrepareMountpoint(s label) → s path`: a fresh folder owned by the caller,
   for a FUSE mount. Labels are at most 255 bytes.
@@ -136,9 +136,9 @@ is not for other clients.
   caller. Unmounts kernel mounts and removes the folder.
 * `List() → s`: the caller's registered mounts.
 * `SetBootMount(a{sv} params, h secret, b enabled)` and `BootMounts() → s`:
-  the caller's startup shares. Storing one needs `org.enzimos.mount.boot-mount`
+  the caller's startup shares. Storing one needs `dev.enzim.mount.boot-mount`
   (administrator, every time; the dialog names server and share).
   The owner may update only the password of an entry that already exists,
-  with the ordinary `org.enzimos.mount.user-mount` action. Any new or changed
+  with the ordinary `dev.enzim.mount.user-mount` action. Any new or changed
   entry needs administrator approval again.
 * `Capabilities() → a{sb}`.

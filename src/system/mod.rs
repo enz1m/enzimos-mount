@@ -1,10 +1,10 @@
-//! The root service `org.enzimos.MountSystem1`.
+//! The root service `dev.enzim.MountSystem1`.
 //!
 //! It is D-Bus activated, exits after a minute without work, and does three
 //! things for an authorized local user: kernel SMB and NFS mounts owned by
 //! that user, mount points for the user's own FUSE mounts, and unmounting what
 //! it created for that same user. Authorization is the polkit action
-//! `org.enzimos.mount.user-mount` (active local sessions by default). Every
+//! `dev.enzim.mount.user-mount` (active local sessions by default). Every
 //! kernel call runs in a killable worker with a deadline.
 
 pub mod boot;
@@ -22,11 +22,11 @@ use tokio::sync::Semaphore;
 use zbus::{OwnedFd, OwnedVariant, Variant};
 
 /// Polkit action guarding every method.
-pub const ACTION: &str = "org.enzimos.mount.user-mount";
+pub const ACTION: &str = "dev.enzim.mount.user-mount";
 /// Polkit action for storing a share to mount at startup (administrator).
-pub const BOOT_ACTION: &str = "org.enzimos.mount.boot-mount";
+pub const BOOT_ACTION: &str = "dev.enzim.mount.boot-mount";
 /// Polkit action for the first SMB1 mount of a server by a user (administrator).
-pub const SMB1_ACTION: &str = "org.enzimos.mount.smb1";
+pub const SMB1_ACTION: &str = "dev.enzim.mount.smb1";
 /// Deadline for one kernel SMB mount.
 pub const MOUNT_TIMEOUT: Duration = Duration::from_secs(45);
 /// Deadline for one unmount.
@@ -942,7 +942,7 @@ impl Service {
     }
 }
 
-#[zbus::interface(name = "org.enzimos.MountSystem1")]
+#[zbus::interface(name = "dev.enzim.MountSystem1")]
 impl Service {
     /// Mount an SMB share for the caller with the in-kernel client.
     async fn mount_smb(

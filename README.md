@@ -3,7 +3,7 @@
 Drives, phones and network shares for enzimOS: the replacement for GVfs's
 volume monitors, mount backends and FUSE bridge. The Files app, the shell and
 the `enzimos-mount` command use it through one session D-Bus API
-(`org.enzimos.Mount1`, see [docs/API.md](docs/API.md)).
+(`dev.enzim.Mount1`, see [docs/API.md](docs/API.md)).
 
 Every mount is either a kernel mount or a FUSE mount, so
 it appears as an ordinary folder below `/run/media/<user>/` to every program,
@@ -43,7 +43,7 @@ Apple's media service (AFC) exposes, which is usually the photos.
 
 ## Processes
 
-* **`enzimos-mountd`**: the per-user session service `org.enzimos.Mount1`.
+* **`enzimos-mountd`**: the per-user session service `dev.enzim.Mount1`.
   - It watches UDisks2 through D-Bus signals, USB phones through a udev monitor,
     and the mount table with `poll(2)` on `/proc/self/mountinfo`.
   - It owns the user's network locations and their passwords, kept in the
@@ -51,12 +51,12 @@ Apple's media service (AFC) exposes, which is usually the photos.
   - It supervises the FUSE helpers.
   - It starts with the enzUI session (`enzui-session.target`), and on other
     desktops through D-Bus activation.
-* **`enzimos-mount-system`**: the root service `org.enzimos.MountSystem1`.
+* **`enzimos-mount-system`**: the root service `dev.enzim.MountSystem1`.
   - It is D-Bus activated and exits after 60 s idle.
   - It makes kernel SMB and NFS mounts for the calling user, and creates
     mount points for that user's FUSE mounts.
   - Every method that changes anything requires the polkit action
-    `org.enzimos.mount.user-mount`, which is allowed for active local
+    `dev.enzim.mount.user-mount`, which is allowed for active local
     sessions. `List`, `BootMounts` and `Capabilities` only report the
     caller's own data.
 * **`enzimos-mount-worker`**: a one-shot child of the root service.
@@ -71,7 +71,7 @@ A saved SMB location with a share, or an NFS location, can be set to **mount
 at startup** (`SetMountAtBoot`, or `enzimos-mount startup ID on`):
 
 - **Approval:** an administrator approves each startup share (polkit
-  `org.enzimos.mount.boot-mount`, `auth_admin`); the dialog names the share
+  `dev.enzim.mount.boot-mount`, `auth_admin`); the dialog names the share
   and server. The owner can later refresh only the password of that entry
   without approving again.
 - **Storage:** the entry lives root-only in `/var/lib/enzimos-mount/boot`. Its
@@ -101,7 +101,7 @@ at startup** (`SetMountAtBoot`, or `enzimos-mount startup ID on`):
   location on the same server with the same account.
 - **Old servers:** a server that only speaks SMB1 answers `ProtocolMismatch`,
   so the client can offer it explicitly. The first SMB1 connection of a user
-  to a server needs administrator approval (polkit `org.enzimos.mount.smb1`),
+  to a server needs administrator approval (polkit `dev.enzim.mount.smb1`),
   as on Windows; SMB1 mounts are made without Unix extensions.
 - **Languages:** messages and notifications follow the session language
   (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`), like the enzUI apps.
@@ -204,7 +204,7 @@ service is activated on demand and exits after 60 seconds without work.
 | Path | Contents |
 | --- | --- |
 | `~/.config/enzimos-mount/locations.json` | saved locations (mode 0600, no passwords) |
-| Secret Service, schema `org.enzimos.Mount.Password` | remembered passwords |
+| Secret Service, schema `dev.enzim.Mount.Password` | remembered passwords |
 | `~/.local/share/enzimos-mount/known_hosts` | trusted SFTP host keys |
 | `/run/enzimos-mount/registry.json` | root-only list of mounts the root service owns (shared with the startup service under a file lock) |
 | `/var/lib/enzimos-mount/boot/` | root-only startup shares; passwords encrypted with `systemd-creds` |

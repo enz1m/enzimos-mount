@@ -1,4 +1,4 @@
-//! The session service `org.enzimos.Mount1`.
+//! The session service `dev.enzim.Mount1`.
 
 pub mod backends;
 pub mod cloud;
@@ -2996,7 +2996,7 @@ fn options_map(options: HashMap<String, OwnedVariant>) -> HashMap<String, OwnedV
 }
 
 #[allow(missing_docs, reason = "zbus generates the D-Bus glue")]
-#[zbus::interface(name = "org.enzimos.Mount1")]
+#[zbus::interface(name = "dev.enzim.Mount1")]
 impl Interface {
     /// The current snapshot as JSON.
     fn list(&self) -> String {

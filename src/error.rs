@@ -3,7 +3,7 @@
 /// A failed request. The message is a user-presentable sentence, or JSON for
 /// [`Error::NeedsCredentials`] and the host-key variants.
 #[derive(Debug, zbus::DBusError)]
-#[zbus(prefix = "org.enzimos.Mount1.Error")]
+#[zbus(prefix = "dev.enzim.Mount1.Error")]
 pub enum Error {
     /// Transport error.
     #[zbus(error)]
@@ -71,7 +71,7 @@ impl Error {
             // Root-service messages arrive untranslated; translate them here.
             let message = crate::i18n::render(message.as_deref().unwrap_or_default());
             let suffix = name.as_str().rsplit('.').next().unwrap_or_default();
-            if name.as_str().starts_with("org.enzimos.Mount1.Error.") {
+            if name.as_str().starts_with("dev.enzim.Mount1.Error.") {
                 return match suffix {
                     "NeedsCredentials" => Self::NeedsCredentials(message),
                     "AuthFailed" => Self::AuthFailed(message),

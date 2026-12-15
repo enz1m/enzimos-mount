@@ -2,12 +2,12 @@
 //!
 //! Three processes share this library:
 //!
-//! * `enzimos-mountd`, the per-user session service (`org.enzimos.Mount1`). It
+//! * `enzimos-mountd`, the per-user session service (`dev.enzim.Mount1`). It
 //!   watches removable drives through UDisks2, phones through udev, keeps the
 //!   user's saved network locations, stores their passwords with the Secret
 //!   Service (oo7) and runs the unprivileged FUSE helpers.
 //! * `enzimos-mount-system`, a D-Bus-activated root service
-//!   (`org.enzimos.MountSystem1`) that performs the kernel mounts a user cannot:
+//!   (`dev.enzim.MountSystem1`) that performs the kernel mounts a user cannot:
 //!   SMB through the in-kernel CIFS client and NFS. It prepares mount points
 //!   below `/run/media/<user>` and only ever unmounts what it mounted for the
 //!   same user.

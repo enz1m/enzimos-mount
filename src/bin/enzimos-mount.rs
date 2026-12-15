@@ -1,4 +1,4 @@
-//! Command-line client of `org.enzimos.Mount1`.
+//! Command-line client of `dev.enzim.Mount1`.
 #![allow(
     clippy::print_stdout,
     reason = "a command-line tool reports on standard output"
