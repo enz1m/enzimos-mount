@@ -17,7 +17,7 @@ indexing. Per-folder view state stays with the apps that use it.
 | USB drives, cards, optical discs, other disks | UDisks2 (`Filesystem.Mount`, `Drive.Eject`/`PowerOff`) | udisks2 |
 | Encrypted (LUKS, BitLocker) drives | UDisks2 `Encrypted.Unlock`, then mount | udisks2, cryptsetup |
 | Disk images (`.iso`, `.img`) | UDisks2 `LoopSetup`, read-only | udisks2 |
-| Android phones, MTP players | `aft-mtp-mount` (FUSE), selected by USB serial | `enzimos-aft-mtp` (no Qt) |
+| Android phones, MTP players | `aft-mtp-mount` (FUSE), selected by USB serial | `android-file-transfer-enzimos` (no Qt) |
 | iPhone and iPad | pairing with `idevicepair`, then `ifuse` | libimobiledevice, usbmuxd, ifuse |
 | SMB / Windows shares | **in-kernel CIFS client**, through the root service | Linux `cifs` |
 | NFS | kernel NFS client, through the root service | nfs-utils (`mount.nfs`) |
