@@ -128,7 +128,7 @@ impl Notifier {
         }
         let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
         hints.insert("category", Variant::from(note.category));
-        hints.insert("desktop-entry", Variant::from("io.github.enzui.Files"));
+        hints.insert("desktop-entry", Variant::from("dev.enzim.Files"));
         if !note.lasting {
             hints.insert("transient", Variant::from(true));
         }
