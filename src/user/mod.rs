@@ -243,6 +243,7 @@ impl Daemon {
                 })
                 .unwrap_or_default();
             item.saved = location.saved;
+            item.group.clone_from(&location.group);
             item.auto_connect = location.auto_connect;
             item.mount_at_boot = location.mount_at_boot;
             item.can_mount_at_boot = uri.as_ref().is_some_and(|u| {
@@ -978,6 +979,54 @@ impl Daemon {
             self.update_location_user(id, &uri, false);
         }
         Ok(path)
+    }
+
+    /// Stores the password for a saved location, as `SetPassword`.
+    ///
+    /// # Errors
+    /// [`Error::NotFound`], [`Error::Invalid`] for an empty password or user,
+    /// or [`Error::Failed`] when the keyring refused.
+    pub async fn set_password(
+        &self,
+        id: &str,
+        username: &str,
+        domain: &str,
+        secret: Secret,
+    ) -> Result<()> {
+        if secret.is_empty() || username.is_empty() {
+            return Err(Error::Invalid(crate::tr!(
+                "error-invalid-field",
+                field = "username"
+            )));
+        }
+        let mut options = HashMap::new();
+        options.insert(
+            "username".to_owned(),
+            OwnedVariant::try_from(Variant::from(username))
+                .map_err(|e| Error::Failed(e.to_string()))?,
+        );
+        self.update_location(id, &options)?;
+        let location = self
+            .lock()
+            .locations
+            .iter()
+            .find(|l| l.id == id)
+            .cloned()
+            .ok_or_else(|| Error::NotFound(crate::tr!("error-no-such-location")))?;
+        let uri = location.net_uri().map_err(|e| Error::Invalid(e.0))?;
+        let uri = uri.with_user(
+            Some(username.to_owned()),
+            Some(domain.to_owned()).filter(|d| !d.is_empty()),
+        );
+        let account = keyring::Account {
+            id,
+            protocol: uri.scheme.as_str(),
+            server: &uri.host,
+            user: username,
+        };
+        keyring::store(&account, &location.uri, &location.label, &secret)
+            .await
+            .map_err(Error::Failed)
     }
 
     /// Store a password without delaying the mount reply: the keyring may be
@@ -1752,6 +1801,7 @@ impl Daemon {
                 auto_connect: false,
                 mount_at_boot: false,
                 smb_version: None,
+                group: None,
             };
             apply_options(&mut location, options)?;
             let id = location.id.clone();
@@ -2921,6 +2971,18 @@ fn apply_options(location: &mut Location, options: &HashMap<String, OwnedVariant
                 };
             }
             "forget_password" => {}
+            "group" => {
+                let group: &str = value
+                    .downcast_ref()
+                    .map_err(|_| Error::Invalid("group must be text".to_owned()))?;
+                let group: String = group
+                    .trim()
+                    .chars()
+                    .filter(|c| !c.is_control())
+                    .take(64)
+                    .collect();
+                location.group = (!group.is_empty()).then_some(group);
+            }
             "username" => {
                 let user: &str = value
                     .downcast_ref()
@@ -3099,9 +3161,25 @@ impl Interface {
             .add_location(&uri, &label, &options_map(options))
     }
 
-    /// Change `label`, `save`, `auto_connect`, `smb_version` or `username`.
+    /// Change `label`, `save`, `auto_connect`, `smb_version`, `group` or `username`.
     fn update_location(&self, id: String, options: HashMap<String, OwnedVariant>) -> Result<()> {
         self.daemon.update_location(&id, &options_map(options))
+    }
+
+    /// Remember a saved location's password without mounting, for a program
+    /// that already has it, such as Server Link after pairing. The location
+    /// takes `username`; `secret` is a sealed memfd.
+    async fn set_password(
+        &self,
+        id: String,
+        username: String,
+        domain: String,
+        secret: OwnedFd,
+    ) -> Result<()> {
+        let secret = crate::secret::from_fd(&secret).map_err(Error::Invalid)?;
+        self.daemon
+            .set_password(&id, &username, &domain, secret)
+            .await
     }
 
     /// Mount a SMB/NFS location at startup, before login (administrator
