@@ -35,6 +35,10 @@ pub struct Location {
     /// SMB dialect override.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smb_version: Option<String>,
+    /// The paired server a location belongs to, shown together under
+    /// Servers in Files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
 
 impl Location {
@@ -153,6 +157,7 @@ mod tests {
                 auto_connect: true,
                 mount_at_boot: false,
                 smb_version: None,
+                group: Some("tower".to_owned()),
             };
             let transient = Location {
                 id: new_id(),

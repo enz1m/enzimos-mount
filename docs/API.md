@@ -35,6 +35,7 @@ password prompt. Use a timeout of at least 180 s, or none.
 * `state` is one of `unmounted`, `mounting`, `mounted`, `unmounting`, `formatting`,
   `signing_in`, `locked`, `not_responding`, `no_media` or `failed`. A `failed` state also carries
   `reason`.
+* `group` names the paired server a network location belongs to, or is null.
 * `free` and `capacity` are in bytes. For drives they come from the latest
   drive refresh; for network locations and phones they come from the latest
   health probe, every 15 s.
@@ -65,7 +66,8 @@ password prompt. Use a timeout of at least 180 s, or none.
 | `Unmount(s id, b force)` | Unmount. Without `force`, open files give `Busy`, whose message names the programs holding them when they can be found. With `force`, the mount is detached, which also works for an unresponsive server. A network location the user unmounts is not reconnected automatically until it is mounted again or the session restarts. |
 | `Eject(s id)` | Unmount every volume of the drive (locking encrypted ones), then eject. For phones and network items this is `Unmount`. |
 | `SafelyRemove(s id)` | Same, then power the drive off. |
-| `AddLocation(s uri, s label, a{sv} options) → s id` | Add a network location, or update the existing one with the same address. Options: `save` (b), `auto_connect` (b, implies `save`), `smb_version` (s: `1.0`…`3.1.1` or `default`). |
+| `AddLocation(s uri, s label, a{sv} options) → s id` | Add a network location, or update the existing one with the same address. Options: `save` (b), `auto_connect` (b, implies `save`), `smb_version` (s: `1.0`…`3.1.1` or `default`), `group` (s: the paired server it belongs to; Files lists a group's locations together, empty clears it). |
+| `SetPassword(s id, s username, s domain, h secret)` | Remember a saved location's password without mounting, for a program that already has it, such as Server Link after pairing. The location takes `username`; `secret` is a sealed memfd and must not be empty. |
 | `UpdateLocation(s id, a{sv} options)` | Options as above, plus `label` (s), `username` (s) and `forget_password` (b). Clears a paused automatic connection. |
 | `SetMountAtBoot(s id, b enabled, h secret)` | Mount an SMB/NFS location at startup, before anyone logs in. It implies `save` and `auto_connect`. Enabling asks for administrator approval (polkit `dev.enzim.mount.boot-mount`, `auth_admin`). The secret may be empty to use the remembered password; without one the call answers `NeedsCredentials`. The root service keeps the password encrypted with `systemd-creds`. Disabling needs no approval. |
 | `RemoveLocation(s id)` | Unmount (refused while busy), forget the remembered password, remove. |
