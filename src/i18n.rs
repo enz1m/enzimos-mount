@@ -18,20 +18,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use unic_langid::LanguageIdentifier;
 
-/// Built-in catalogs; the first is the fallback and must hold every message.
-pub const CATALOGS: &[(&str, &str)] = &[
-    ("en-US", include_str!("../locales/en-US.ftl")),
-    ("en-GB", include_str!("../locales/en-GB.ftl")),
-    ("de", include_str!("../locales/de.ftl")),
-    ("es", include_str!("../locales/es.ftl")),
-    ("fr", include_str!("../locales/fr.ftl")),
-    ("hu", include_str!("../locales/hu.ftl")),
-    ("it", include_str!("../locales/it.ftl")),
-    ("nl", include_str!("../locales/nl.ftl")),
-    ("pl", include_str!("../locales/pl.ftl")),
-    ("pt-BR", include_str!("../locales/pt-BR.ftl")),
-    ("sv", include_str!("../locales/sv.ftl")),
-];
+// Built-in catalogs; the first is the fallback and must hold every message.
+include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
 
 /// Marks a deferred message: `MARK id MARK {json arguments}`.
 const MARK: char = '\u{1}';
