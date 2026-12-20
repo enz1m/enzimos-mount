@@ -13,7 +13,7 @@ label-sized-volume = { $size } Том
 label-disk-image = Образ диска
 label-optical-drive = Оптический привод
 size-bytes = { $count ->
-    [one]
+    [one]{ $count } байт
    *[other]{ $count } байт
 }
 number-decimal-separator = { "." }
