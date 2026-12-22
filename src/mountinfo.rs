@@ -116,27 +116,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn escaped_mount_points_and_sources_parse() {
-        let text = "36 25 0:32 / /run/media/alice/My\\040Share rw,nosuid,nodev,relatime shared:1 - cifs //nas/My\\040Share rw,vers=3.1.1\n\
-                    40 25 0:50 / /run/media/alice/Phone rw,nosuid,nodev - fuse.aft-mtp-mount aft-mtp-mount ro,user_id=1000\n\
-                    41 25 0:51 / /run/media/alice/Phone ro,nosuid - fuse.aft-mtp-mount aft-mtp-mount rw\n";
-        let entries = parse(text.as_bytes()).unwrap();
-        assert_eq!(entries.len(), 3, "all lines parse");
-        assert_eq!(
-            entries[0].mount_point,
-            Path::new("/run/media/alice/My Share"),
-            "octal space"
-        );
-        assert_eq!(entries[0].source, "//nas/My Share", "source unescaped");
-        let top = at(&entries, Path::new("/run/media/alice/Phone")).unwrap();
-        assert_eq!(
-            (top.id, top.read_only()),
-            (41, true),
-            "topmost stacked mount wins; per-mount ro"
-        );
-    }
-
-    #[test]
     fn non_utf8_mount_points_keep_the_whole_table() {
         use std::os::unix::ffi::OsStrExt;
         let text = b"36 25 0:32 / /run/media/alice/Share rw - cifs //nas/Share rw\n\

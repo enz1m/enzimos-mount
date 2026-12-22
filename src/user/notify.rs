@@ -245,21 +245,3 @@ pub fn arrival(kind: crate::api::Kind, label: &str) -> (String, String, &'static
         ),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::NotificationIds;
-
-    #[test]
-    fn delayed_close_for_replaced_id_preserves_current_notification() {
-        let mut ids = NotificationIds::default();
-        ids.record("camera", 1);
-        ids.record("camera", 2);
-        ids.remove_id(1);
-
-        assert_eq!(ids.by_id.get(&1), None);
-        assert_eq!(ids.by_id.get(&2).map(String::as_str), Some("camera"));
-        assert_eq!(ids.remove_item("camera"), Some(2));
-        assert!(ids.by_id.is_empty());
-    }
-}

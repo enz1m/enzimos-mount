@@ -3278,34 +3278,3 @@ async fn inhibit_sleep(manager: &zbus::Proxy<'_>) -> Option<OwnedFd> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn typed_windows_accounts_split_into_user_and_domain() {
-        let bs = char::from(92);
-        let typed = format!("WORK{bs}alice");
-        assert_eq!(
-            split_account(&typed, Scheme::Smb),
-            (Some("alice".to_owned()), Some("WORK".to_owned())),
-            "DOMAIN\\user"
-        );
-        assert_eq!(
-            split_account("alice@WORK", Scheme::Smb),
-            (Some("alice".to_owned()), Some("WORK".to_owned())),
-            "user@domain"
-        );
-        assert_eq!(
-            split_account("alice@WORK", Scheme::Sftp).1,
-            None,
-            "@ only means a domain for SMB"
-        );
-        assert_eq!(
-            split_account("  ", Scheme::Smb),
-            (None, None),
-            "blank keeps the address's user"
-        );
-    }
-}

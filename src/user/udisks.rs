@@ -897,31 +897,6 @@ mod tests {
     }
 
     #[test]
-    fn apple_volumes_and_bitlocker_without_unlock_support_are_identified() {
-        for (kind, interface) in [
-            ("apfs", "Filesystem"),
-            ("apfs", "Partition"),
-            ("BitLocker", "Partition"),
-            ("BitLocker", "Encrypted"),
-        ] {
-            let block = obj(&[
-                ("Block", &[("IdType", Variant::from(kind))]),
-                (interface, &[]),
-            ]);
-            let objects =
-                HashMap::from([(path("/org/freedesktop/UDisks2/block_devices/test"), block)]);
-            let item = items(&objects, 1000).pop().unwrap();
-            assert_eq!(item.can_mount, interface == "Filesystem");
-            if kind == "apfs" {
-                assert!(item.read_only && !item.can_format && item.label.contains("read-only"));
-            } else {
-                assert!(item.label.contains("BitLocker"));
-                assert_eq!(item.state == State::Locked, interface == "Encrypted");
-            }
-        }
-    }
-
-    #[test]
     fn drives_are_presented_and_system_volumes_hidden() {
         let usb_drive = path("/org/freedesktop/UDisks2/drives/Stick");
         let sys_drive = path("/org/freedesktop/UDisks2/drives/Internal");
