@@ -178,6 +178,9 @@ pub struct Item {
     /// Drives: the file system type, e.g. `exfat`, `vfat`, `ntfs`, `ext4`.
     #[serde(default)]
     pub filesystem: Option<String>,
+    /// Network locations: the paired server they belong to.
+    #[serde(default)]
+    pub group: Option<String>,
 }
 
 impl Item {
@@ -209,6 +212,7 @@ impl Item {
             can_format: false,
             format_target: None,
             filesystem: None,
+            group: None,
         }
     }
 }
