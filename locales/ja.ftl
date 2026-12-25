@@ -93,6 +93,7 @@ error-not-formattable = ここでフォーマットできるのは、取り外�
 error-drive-busy = ドライブ上のファイルはまだ開いたままです。それらを閉じて、もう一度試してください
 error-drive-not-allowed = このドライブを変更することはできません
 error-drive-gone = ドライブが消えた
+error-drive-pulled = 書き込みが完了する前にドライブが取り外されました。ファイルが破損している可能性があります
 error-drive-timeout = ドライブが時間内に応答しませんでした
 error-udisks-missing = ドライブ サービス (UDisks2) が利用できない
 error-udisks-timeout = ドライブサービスは応答しませんでした

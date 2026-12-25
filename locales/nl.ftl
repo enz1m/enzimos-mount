@@ -78,6 +78,7 @@ error-not-formattable = U kunt hier alleen verwijderbare schijven formatteren. G
 error-drive-busy = Er zijn nog bestanden op de schijf geopend. Sluit ze en probeer het opnieuw
 error-drive-not-allowed = Geen toestemming om deze schijf te wijzigen
 error-drive-gone = De schijf is niet meer beschikbaar
+error-drive-pulled = Het station is losgekoppeld voordat alles was geschreven; bestanden erop kunnen beschadigd zijn
 error-drive-timeout = De schijf heeft niet op tijd geantwoord
 error-udisks-missing = De schijfservice (UDisks2) is niet beschikbaar
 error-udisks-timeout = De schijfservice heeft niet geantwoord

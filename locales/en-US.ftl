@@ -93,6 +93,7 @@ error-not-formattable = Only drives that can be unplugged can be formatted here;
 error-drive-busy = Files on the drive are still open; close them and try again
 error-drive-not-allowed = Not allowed to change this drive
 error-drive-gone = The drive is gone
+error-drive-pulled = The drive was unplugged before everything was written; files on it may be damaged
 error-drive-timeout = The drive did not respond in time
 error-udisks-missing = The drive service (UDisks2) is not available
 error-udisks-timeout = The drive service did not answer

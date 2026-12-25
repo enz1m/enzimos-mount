@@ -78,6 +78,7 @@ error-not-formattable = Itt csak eltávolítható meghajtók formázhatók. A be
 error-drive-busy = A meghajtón még vannak megnyitott fájlok. Zárja be őket, és próbálja újra
 error-drive-not-allowed = Ennek a meghajtónak a módosítása nem engedélyezett
 error-drive-gone = A meghajtó már nem érhető el
+error-drive-pulled = A meghajtót az írás befejezése előtt kihúzták; a rajta lévő fájlok megsérülhettek
 error-drive-timeout = A meghajtó nem válaszolt időben
 error-udisks-missing = A meghajtókezelő szolgáltatás (UDisks2) nem érhető el
 error-udisks-timeout = A meghajtókezelő szolgáltatás nem válaszolt

@@ -78,6 +78,7 @@ error-not-formattable = Här går det bara att formatera enheter som kan kopplas
 error-drive-busy = Filer på enheten är fortfarande öppna. Stäng dem och försök igen.
 error-drive-not-allowed = Du har inte behörighet att ändra enheten
 error-drive-gone = Enheten finns inte kvar
+error-drive-pulled = Enheten kopplades ur innan allt hade skrivits; filer på den kan vara skadade
 error-drive-timeout = Enheten svarade inte i tid
 error-udisks-missing = Disktjänsten (UDisks2) är inte tillgänglig
 error-udisks-timeout = Disktjänsten svarade inte

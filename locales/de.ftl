@@ -78,6 +78,7 @@ error-not-formattable = Hier lassen sich nur abziehbare Laufwerke formatieren. V
 error-drive-busy = Auf dem Laufwerk sind noch Dateien geöffnet. Schließen Sie sie und versuchen Sie es erneut.
 error-drive-not-allowed = Sie dürfen dieses Laufwerk nicht ändern
 error-drive-gone = Das Laufwerk ist nicht mehr verfügbar
+error-drive-pulled = Das Laufwerk wurde entfernt, bevor alles geschrieben war; Dateien darauf können beschädigt sein
 error-drive-timeout = Das Laufwerk hat nicht rechtzeitig geantwortet
 error-udisks-missing = Der Laufwerksdienst (UDisks2) ist nicht verfügbar
 error-udisks-timeout = Der Laufwerksdienst hat nicht geantwortet

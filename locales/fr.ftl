@@ -78,6 +78,7 @@ error-not-formattable = Vous ne pouvez formater ici que les lecteurs amovibles. 
 error-drive-busy = Des fichiers sont encore ouverts sur le lecteur. Fermez-les et réessayez
 error-drive-not-allowed = Vous n’êtes pas autorisé à modifier ce lecteur
 error-drive-gone = Le lecteur n’est plus disponible
+error-drive-pulled = Le disque a été débranché avant la fin de l’écriture ; ses fichiers peuvent être endommagés
 error-drive-timeout = Le lecteur n’a pas répondu à temps
 error-udisks-missing = Le service de gestion des lecteurs (UDisks2) est indisponible
 error-udisks-timeout = Le service de gestion des lecteurs n’a pas répondu

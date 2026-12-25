@@ -93,6 +93,7 @@ error-not-formattable = 此处只能格式化可拔出的驱动器；内部磁�
 error-drive-busy = 驱动器上的文件仍处于打开状态；请关闭后重试
 error-drive-not-allowed = 不允许更改此驱动器
 error-drive-gone = 驱动器已消失
+error-drive-pulled = 驱动器在写入完成前被拔出；其中的文件可能已损坏
 error-drive-timeout = 驱动器未及时响应
 error-udisks-missing = 驱动器服务（UDisks2）不可用
 error-udisks-timeout = 驱动器服务未响应

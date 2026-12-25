@@ -93,6 +93,7 @@ error-not-formattable = Здесь можно форматировать тол�
 error-drive-busy = Файлы на диске все еще открыты; закройте их и попробуйте еще раз
 error-drive-not-allowed = Не разрешено менять этот диск
 error-drive-gone = Драйв пропал
+error-drive-pulled = Накопитель отключён до завершения записи; файлы на нём могут быть повреждены
 error-drive-timeout = Привод не ответил вовремя
 error-udisks-missing = Служба диска (UDisks2) недоступна.
 error-udisks-timeout = Драйв-сервис не ответил

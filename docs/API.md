@@ -4,6 +4,8 @@ Session bus, object `/dev/enzim/Mount1`, interface `dev.enzim.Mount1`.
 The service is D-Bus activatable. Clients must allow long method calls: a
 mount can wait up to about 45 s for a server and longer for a polkit
 password prompt. Use a timeout of at least 180 s, or none.
+`Unmount`, `Eject` and `SafelyRemove` answer when the drive has everything
+written, which can take many minutes. Give them no timeout.
 
 ## Snapshot
 

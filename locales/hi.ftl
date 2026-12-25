@@ -93,6 +93,7 @@ error-not-formattable = केवल वे ड्राइव जिन्ह�
 error-drive-busy = ड्राइव पर फ़ाइलें अभी भी खुली हैं; उन्हें बंद करें और पुनः प्रयास करें
 error-drive-not-allowed = इस ड्राइव को बदलने की अनुमति नहीं है
 error-drive-gone = ड्राइव चला गया है
+error-drive-pulled = लिखना पूरा होने से पहले ड्राइव निकाल दी गई; उस पर मौजूद फ़ाइलें खराब हो सकती हैं
 error-drive-timeout = ड्राइव ने समय पर प्रतिक्रिया नहीं दी
 error-udisks-missing = ड्राइव सेवा (UDisks2) उपलब्ध नहीं है
 error-udisks-timeout = ड्राइव सेवा ने उत्तर नहीं दिया

@@ -93,6 +93,7 @@ error-not-formattable = শুধুমাত্র আনপ্লাগ কর
 error-drive-busy = ড্রাইভের ফাইলগুলি এখনও খোলা আছে; তাদের বন্ধ করুন এবং আবার চেষ্টা করুন
 error-drive-not-allowed = এই ড্রাইভ পরিবর্তন করার অনুমতি নেই
 error-drive-gone = ড্রাইভ চলে গেছে
+error-drive-pulled = লেখা শেষ হওয়ার আগেই ড্রাইভটি খোলা হয়েছে; এর ফাইলগুলি ক্ষতিগ্রস্ত হতে পারে
 error-drive-timeout = ড্রাইভ সময়মত সাড়া দেয়নি
 error-udisks-missing = ড্রাইভ পরিষেবা (UDisks2) উপলব্ধ নেই৷
 error-udisks-timeout = ড্রাইভ পরিষেবা উত্তর দেয়নি

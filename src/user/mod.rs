@@ -1610,6 +1610,7 @@ impl Daemon {
         let udisks = self.udisks()?;
         let drive_path = udisks::object_path(&drive)
             .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))?;
+        let _busy = self.begin(&drive)?;
         let objects = udisks.objects().await?;
         if udisks::protected_drives(&objects)
             .iter()
@@ -1624,31 +1625,50 @@ impl Daemon {
         {
             return Err(Error::NotFound(crate::tr!("error-drive-gone")));
         }
-        for sibling in current
-            .iter()
-            .filter(|i| i.drive.as_deref() == Some(drive.as_str()) && i.id.starts_with("block:"))
-        {
-            if sibling.mount_path.is_some()
-                || sibling.state == State::Mounted
-                || (sibling.state != State::Locked
-                    && matches!(
-                        sibling.filesystem.as_deref(),
-                        Some("crypto_LUKS" | "BitLocker")
-                    ))
-            {
-                self.unmount(&sibling.id, false).await?;
+        let pulled = async || {
+            udisks
+                .objects()
+                .await
+                .is_ok_and(|now| !now.keys().any(|p| p.as_str() == drive_path))
+        };
+        let mut result: Result<()> = async {
+            for sibling in current.iter().filter(|i| {
+                i.drive.as_deref() == Some(drive.as_str()) && i.id.starts_with("block:")
+            }) {
+                if sibling.mount_path.is_some()
+                    || sibling.state == State::Mounted
+                    || (sibling.state != State::Locked
+                        && matches!(
+                            sibling.filesystem.as_deref(),
+                            Some("crypto_LUKS" | "BitLocker")
+                        ))
+                {
+                    self.unmount(&sibling.id, false).await?;
+                }
+            }
+            // Unmounting a drive that was pulled out meanwhile can still succeed.
+            if pulled().await {
+                return Err(Error::NotFound(crate::tr!("error-drive-pulled")));
+            }
+            // USB sticks and disks have no media to eject: powering the drive
+            // off is what "eject" means for them. Without either, unmounting
+            // every volume is all that can be done.
+            if item.can_eject && !(power_off && item.can_power_off) {
+                udisks.eject(&drive_path).await
+            } else if item.can_power_off {
+                udisks.power_off(&drive_path).await
+            } else {
+                Ok(())
             }
         }
-        // USB sticks and disks have no media to eject: powering the drive
-        // off is what "eject" means for them. Without either, unmounting
-        // every volume is all that can be done.
-        let result = if item.can_eject && !(power_off && item.can_power_off) {
-            udisks.eject(&drive_path).await
-        } else if item.can_power_off {
-            udisks.power_off(&drive_path).await
-        } else {
-            Ok(())
-        };
+        .await;
+        if matches!(result, Err(Error::Failed(_))) {
+            // UDisks2 lists a pulled drive for a moment longer.
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if pulled().await {
+                result = Err(Error::NotFound(crate::tr!("error-drive-pulled")));
+            }
+        }
         self.refresh_drives().await;
         result
     }

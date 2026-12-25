@@ -78,6 +78,7 @@ error-not-formattable = Qui puoi formattare solo le unità rimovibili. Per i dis
 error-drive-busy = Ci sono ancora file aperti sull’unità. Chiudili e riprova
 error-drive-not-allowed = Non hai l’autorizzazione per modificare questa unità
 error-drive-gone = L’unità non è più disponibile
+error-drive-pulled = L'unità è stata scollegata prima della fine della scrittura; i file potrebbero essere danneggiati
 error-drive-timeout = L’unità non ha risposto in tempo
 error-udisks-missing = Il servizio per le unità (UDisks2) non è disponibile
 error-udisks-timeout = Il servizio per le unità non ha risposto

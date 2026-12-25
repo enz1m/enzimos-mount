@@ -17,6 +17,8 @@ use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 pub const UDISKS: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
 /// Deadline for a UDisks2 action, which may wait for an administrator password.
+/// Unmounting, locking, ejecting and powering off have none: they end when the
+/// drive has everything written, and giving up would not stop the writing.
 pub const ACTION_TIMEOUT: Duration = Duration::from_secs(150);
 /// Deadline for formatting (a quick format; large NTFS or ext4 drives take a while).
 pub const FORMAT_TIMEOUT: Duration = Duration::from_secs(600);
@@ -481,24 +483,19 @@ impl Udisks {
         B: serde::Serialize + zbus::DynamicType,
         R: for<'d> serde::Deserialize<'d> + zbus::Type,
     {
-        let proxy = zbus::Proxy::new(
-            &self.connection,
-            UDISKS,
-            path.to_owned(),
-            format!("org.freedesktop.UDisks2.{iface}"),
-        )
-        .await?;
-        tokio::time::timeout(ACTION_TIMEOUT, proxy.call::<_, B, R>(method, body))
+        self.call_within(Some(ACTION_TIMEOUT), path, iface, method, body)
             .await
-            .map_err(|_| Error::Timeout(crate::tr!("error-drive-timeout")))?
-            .map_err(map_error)
     }
 
-    fn options() -> HashMap<&'static str, Variant<'static>> {
-        HashMap::from([("auth.no_user_interaction", Variant::from(false))])
-    }
-
-    async fn call_long<B, R>(&self, path: &str, iface: &str, method: &str, body: &B) -> Result<R>
+    /// Without a `limit`, the call ends when UDisks2 answers.
+    async fn call_within<B, R>(
+        &self,
+        limit: Option<Duration>,
+        path: &str,
+        iface: &str,
+        method: &str,
+        body: &B,
+    ) -> Result<R>
     where
         B: serde::Serialize + zbus::DynamicType,
         R: for<'d> serde::Deserialize<'d> + zbus::Type,
@@ -510,10 +507,27 @@ impl Udisks {
             format!("org.freedesktop.UDisks2.{iface}"),
         )
         .await?;
-        tokio::time::timeout(FORMAT_TIMEOUT, proxy.call::<_, B, R>(method, body))
+        let answer = proxy.call::<_, B, R>(method, body);
+        match limit {
+            Some(limit) => tokio::time::timeout(limit, answer)
+                .await
+                .map_err(|_| Error::Timeout(crate::tr!("error-drive-timeout")))?,
+            None => answer.await,
+        }
+        .map_err(map_error)
+    }
+
+    fn options() -> HashMap<&'static str, Variant<'static>> {
+        HashMap::from([("auth.no_user_interaction", Variant::from(false))])
+    }
+
+    async fn call_long<B, R>(&self, path: &str, iface: &str, method: &str, body: &B) -> Result<R>
+    where
+        B: serde::Serialize + zbus::DynamicType,
+        R: for<'d> serde::Deserialize<'d> + zbus::Type,
+    {
+        self.call_within(Some(FORMAT_TIMEOUT), path, iface, method, body)
             .await
-            .map_err(|_| Error::Timeout(crate::tr!("error-drive-timeout")))?
-            .map_err(map_error)
     }
 
     fn format_options(
@@ -694,7 +708,7 @@ impl Udisks {
         let mut options = Self::options();
         options.insert("force", Variant::from(force));
         match self
-            .call::<_, ()>(path, "Filesystem", "Unmount", &(options,))
+            .call_within::<_, ()>(None, path, "Filesystem", "Unmount", &(options,))
             .await
         {
             Err(Error::Failed(message)) if message.contains("not mounted") => Ok(()),
@@ -744,7 +758,7 @@ impl Udisks {
     /// # Errors
     /// UDisks2 failures, mapped.
     pub async fn lock(&self, path: &str) -> Result<()> {
-        self.call::<_, ()>(path, "Encrypted", "Lock", &(Self::options(),))
+        self.call_within::<_, ()>(None, path, "Encrypted", "Lock", &(Self::options(),))
             .await
     }
 
@@ -753,7 +767,7 @@ impl Udisks {
     /// # Errors
     /// UDisks2 failures, mapped.
     pub async fn eject(&self, path: &str) -> Result<()> {
-        self.call::<_, ()>(path, "Drive", "Eject", &(Self::options(),))
+        self.call_within::<_, ()>(None, path, "Drive", "Eject", &(Self::options(),))
             .await
     }
 
@@ -762,7 +776,7 @@ impl Udisks {
     /// # Errors
     /// UDisks2 failures, mapped.
     pub async fn power_off(&self, path: &str) -> Result<()> {
-        self.call::<_, ()>(path, "Drive", "PowerOff", &(Self::options(),))
+        self.call_within::<_, ()>(None, path, "Drive", "PowerOff", &(Self::options(),))
             .await
     }
 

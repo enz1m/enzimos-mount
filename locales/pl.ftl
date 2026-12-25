@@ -80,6 +80,7 @@ error-not-formattable = Tutaj można formatować tylko dyski wymienne. W przypad
 error-drive-busy = Pliki na dysku są otwarte. Zamknij je i spróbuj ponownie.
 error-drive-not-allowed = Brak uprawnień do zmiany tego dysku
 error-drive-gone = Dysk jest już niedostępny
+error-drive-pulled = Dysk odłączono przed zakończeniem zapisu; pliki na nim mogą być uszkodzone
 error-drive-timeout = Dysk nie odpowiedział w wyznaczonym czasie
 error-udisks-missing = Usługa obsługi dysków (UDisks2) jest niedostępna
 error-udisks-timeout = Usługa obsługi dysków nie odpowiedziała

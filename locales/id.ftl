@@ -93,6 +93,7 @@ error-not-formattable = Hanya drive yang dapat dicabut yang dapat diformat di si
 error-drive-busy = File di drive masih terbuka; tutup dan coba lagi
 error-drive-not-allowed = Tidak diperbolehkan mengubah drive ini
 error-drive-gone = Drivenya hilang
+error-drive-pulled = Drive dicabut sebelum semua data selesai ditulis; file di dalamnya mungkin rusak
 error-drive-timeout = Drive tidak merespons tepat waktu
 error-udisks-missing = Layanan drive (UDdisks2) tidak tersedia
 error-udisks-timeout = Layanan drive tidak menjawab
