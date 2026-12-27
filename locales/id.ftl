@@ -182,3 +182,4 @@ error-cloud-server-invalid = Masukkan alamat server Nextcloud Anda, seperti clou
 error-cloud-server-https = Gunakan alamat https:// untuk server di internet
 error-cloud-not-nextcloud = Server itu tidak menjawab sebagai server Nextcloud
 error-cloud-one-at-a-time = Selesaikan sign-in yang sudah terbuka terlebih dahulu
+error-prepare-interrupted = Persiapan belum selesai. Data mungkin telah terhapus. Periksa sambungan drive dan coba lagi.

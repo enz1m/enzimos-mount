@@ -36,7 +36,7 @@ pub enum Error {
     ChooseShare(String),
     /// The server needs an older SMB dialect.
     ProtocolMismatch(String),
-    /// The drive was erased, but isn't ready for use.
+    /// Erasure may have started, but the drive isn't ready for use.
     Unfinished(String),
     /// Anything else.
     Failed(String),

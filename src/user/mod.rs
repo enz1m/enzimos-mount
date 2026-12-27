@@ -1801,12 +1801,12 @@ impl Daemon {
 
     /// Erase the whole USB drive of `id`, an item with a `prepare_target`, and
     /// give it one Btrfs volume for backups. `target` is that identity. Returns
-    /// the new file system's UUID, empty when it isn't known yet.
+    /// the verified UUID of the new file system.
     ///
     /// # Errors
     /// [`Error::Busy`] while files are open, [`Error::Invalid`] for a drive
-    /// that isn't the confirmed one, [`Error::Unfinished`] when the drive was
-    /// erased but isn't ready.
+    /// that isn't the confirmed one, [`Error::Unfinished`] when erasure may
+    /// have started but the drive is not ready.
     pub async fn prepare_for_backups(&self, id: &str, target: &str) -> Result<String> {
         let refused = || Error::Invalid(crate::tr!("error-not-formattable"));
         let udisks = self.udisks()?;
@@ -1818,18 +1818,22 @@ impl Daemon {
                 .chain(udisks::empty_drives(&objects))
                 .find(|i| i.id == id && i.prepare_target.as_deref() == Some(target))
                 .ok_or_else(refused)?;
-            let drive = item.drive.as_deref().and_then(udisks::object_path);
-            let disk = drive
-                .and_then(|drive| udisks::whole_disk(&objects, &drive))
-                .ok_or_else(refused)?;
-            Ok::<_, Error>((objects, disk, item.mount_path))
+            let disk = udisks::backup_disk(&objects, &item.id).ok_or_else(refused)?;
+            Ok::<_, Error>((objects, disk))
         };
         let _guard = self.begin(id)?;
         self.set_overlay(id, Some(State::Formatting));
         let result = async {
-            if let (_, _, Some(mounted)) = confirmed().await? {
-                let volume = udisks::object_path(id).ok_or_else(refused)?;
-                match udisks.unmount_silently(&volume).await {
+            let (objects, disk) = confirmed().await?;
+            let mounts = udisks::preparation_mounts(&objects, &disk).ok_or_else(refused)?;
+            let _guards = mounts
+                .iter()
+                .map(|(p, _)| udisks::block_id(p))
+                .filter(|other| other != id)
+                .map(|other| self.begin(&other))
+                .collect::<Result<Vec<_>>>()?;
+            for (volume, mounted) in mounts {
+                match udisks.unmount_silently(volume.as_str()).await {
                     Err(Error::Busy(message)) => {
                         let key = "error-busy-programs-format";
                         return Err(Error::Busy(busy_message(&mounted, key, &message).await));
@@ -1837,7 +1841,9 @@ impl Daemon {
                     other => other?,
                 }
             }
-            let (objects, disk, _) = confirmed().await?;
+            // Never chase a remount. Check the entire confirmed layout again,
+            // then require zero mounts before the exclusive UDisks wipe.
+            let (objects, disk) = confirmed().await?;
             udisks.prepare_drive(&disk, &objects).await
         }
         .await;
@@ -3230,6 +3236,16 @@ impl Interface {
     ) -> Result<String> {
         let secret = crate::secret::from_fd(&passphrase).map_err(Error::Invalid)?;
         self.daemon.format(&id, &options, Some(&secret)).await
+    }
+
+    /// Read directly from UDisks so a confirmation never uses the debounced list.
+    async fn backup_drives(&self) -> Result<String> {
+        let objects = self.daemon.udisks()?.objects().await?;
+        Ok(serde_json::json!({
+            "items": udisks::items(&objects, rustix::process::getuid().as_raw()),
+            "empty": udisks::empty_drives(&objects),
+        })
+        .to_string())
     }
 
     /// Erase a USB drive for backups; returns the new file system's UUID.

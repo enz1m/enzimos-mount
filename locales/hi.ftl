@@ -182,3 +182,4 @@ error-cloud-server-invalid = अपने Nextcloud सर्वर का प�
 error-cloud-server-https = इंटरनेट पर सर्वर के लिए https:// पते का उपयोग करें
 error-cloud-not-nextcloud = उस सर्वर ने Nextcloud सर्वर के रूप में उत्तर नहीं दिया
 error-cloud-one-at-a-time = पहले वह साइन-इन समाप्त करें जो पहले से ही खुला है
+error-prepare-interrupted = तैयारी पूरी नहीं हुई। डेटा मिट गया हो सकता है। ड्राइव का कनेक्शन जाँचें और फिर कोशिश करें।

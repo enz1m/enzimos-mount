@@ -183,6 +183,9 @@ pub struct Item {
     /// drive with a single ordinary volume.
     #[serde(default)]
     pub prepare_target: Option<String>,
+    /// A USB volume whose drive could not be verified as free.
+    #[serde(default)]
+    pub prepare_in_use: bool,
     /// USB drives: the drive holds several ordinary volumes.
     #[serde(default)]
     pub several_volumes: bool,
@@ -226,6 +229,7 @@ impl Item {
             can_format: false,
             format_target: None,
             prepare_target: None,
+            prepare_in_use: false,
             several_volumes: false,
             disk_sequence: None,
             filesystem: None,

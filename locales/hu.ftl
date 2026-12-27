@@ -160,3 +160,4 @@ error-cloud-server-invalid = Adja meg a Nextcloud-kiszolgáló címét, példáu
 error-cloud-server-https = Interneten elérhető kiszolgálóhoz https:// címet használjon
 error-cloud-not-nextcloud = A kiszolgáló nem Nextcloud-kiszolgálóként válaszolt
 error-cloud-one-at-a-time = Először fejezze be a már megnyitott bejelentkezést
+error-prepare-interrupted = Az előkészítés nem fejeződött be. Lehet, hogy adatok törlődtek. Ellenőrizze a meghajtó csatlakozását, majd próbálja újra.

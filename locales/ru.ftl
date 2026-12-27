@@ -182,3 +182,4 @@ error-cloud-server-invalid = Введите адрес сервера Nextcloud,
 error-cloud-server-https = Используйте адрес https:// для сервера в Интернете.
 error-cloud-not-nextcloud = Этот сервер не ответил как сервер Nextcloud.
 error-cloud-one-at-a-time = Сначала завершите вход в систему, которая уже открыта.
+error-prepare-interrupted = Подготовка не завершена. Данные могли быть удалены. Проверьте подключение диска и повторите попытку.

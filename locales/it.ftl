@@ -160,3 +160,4 @@ error-cloud-server-invalid = Immetti l’indirizzo del tuo server Nextcloud, ad 
 error-cloud-server-https = Per un server su Internet, usa un indirizzo https://
 error-cloud-not-nextcloud = Il server non ha risposto come server Nextcloud
 error-cloud-one-at-a-time = Completa prima l’accesso già in corso
+error-prepare-interrupted = La preparazione non è terminata. I dati potrebbero essere stati cancellati. Controlla il collegamento dell’unità e riprova.
