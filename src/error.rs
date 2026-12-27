@@ -36,6 +36,8 @@ pub enum Error {
     ChooseShare(String),
     /// The server needs an older SMB dialect.
     ProtocolMismatch(String),
+    /// The drive was erased, but isn't ready for use.
+    Unfinished(String),
     /// Anything else.
     Failed(String),
 }
@@ -60,6 +62,7 @@ impl Error {
             | Self::Invalid(m)
             | Self::ChooseShare(m)
             | Self::ProtocolMismatch(m)
+            | Self::Unfinished(m)
             | Self::Failed(m) => m.clone(),
         }
     }

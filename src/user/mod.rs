@@ -101,6 +101,7 @@ struct Retry {
 #[derive(Default)]
 struct Inner {
     drives: Vec<Item>,
+    empty: Vec<Item>,
     usb: Vec<usb::UsbDevice>,
     locations: Vec<Location>,
     locations_writable: bool,
@@ -293,6 +294,7 @@ impl Daemon {
             generation: self.generation.load(Ordering::SeqCst),
             capabilities: inner.caps.clone(),
             items,
+            empty: inner.empty.clone(),
         }
     }
 
@@ -1470,10 +1472,16 @@ impl Daemon {
     /// # Errors
     /// [`Error::Busy`] while files are open (unless `force`).
     pub async fn unmount(&self, id: &str, force: bool) -> Result<()> {
+        self.unmount_or_say(id, force, "error-busy-programs").await
+    }
+
+    /// Unmount item `id`; `busy` is the message that names the programs with
+    /// open files.
+    async fn unmount_or_say(&self, id: &str, force: bool, busy: &str) -> Result<()> {
         let _guard = self.begin(id)?;
         if id.starts_with("block:") {
             self.set_overlay(id, Some(State::Unmounting));
-            let result = self.unmount_block(id, force).await;
+            let result = self.unmount_block(id, force, busy).await;
             self.set_overlay(id, None);
             return result;
         }
@@ -1508,9 +1516,9 @@ impl Daemon {
             Ok(())
         };
         let result = match result {
-            Err(Error::Busy(message)) => {
-                Err(Error::Busy(busy_message(&active.path, &message).await))
-            }
+            Err(Error::Busy(message)) => Err(Error::Busy(
+                busy_message(&active.path, busy, &message).await,
+            )),
             other => other,
         };
         if result.is_err() {
@@ -1520,7 +1528,7 @@ impl Daemon {
         result
     }
 
-    async fn unmount_block(&self, id: &str, force: bool) -> Result<()> {
+    async fn unmount_block(&self, id: &str, force: bool, busy: &str) -> Result<()> {
         let path = self
             .lock()
             .drives
@@ -1529,7 +1537,7 @@ impl Daemon {
             .and_then(|d| d.mount_path.clone());
         let result = match (self.unmount_block_inner(id, force).await, path) {
             (Err(Error::Busy(message)), Some(path)) => {
-                Err(Error::Busy(busy_message(&path, &message).await))
+                Err(Error::Busy(busy_message(&path, busy, &message).await))
             }
             (other, _) => other,
         };
@@ -1752,7 +1760,9 @@ impl Daemon {
                         Some("crypto_LUKS" | "BitLocker")
                     ))
             {
-                self.unmount(&volume.id, false).await?;
+                // Nothing is erased with force, so the message offers only closing.
+                self.unmount_or_say(&volume.id, false, "error-busy-programs-format")
+                    .await?;
             }
         }
         let _guard = self.begin(id)?;
@@ -1785,6 +1795,56 @@ impl Daemon {
         self.refresh_drives().await;
         if let Err(error) = &result {
             crate::log!(info, "format of {id} failed: {}", error.message());
+        }
+        result
+    }
+
+    /// Erase the whole USB drive of `id`, an item with a `prepare_target`, and
+    /// give it one Btrfs volume for backups. `target` is that identity. Returns
+    /// the new file system's UUID, empty when it isn't known yet.
+    ///
+    /// # Errors
+    /// [`Error::Busy`] while files are open, [`Error::Invalid`] for a drive
+    /// that isn't the confirmed one, [`Error::Unfinished`] when the drive was
+    /// erased but isn't ready.
+    pub async fn prepare_for_backups(&self, id: &str, target: &str) -> Result<String> {
+        let refused = || Error::Invalid(crate::tr!("error-not-formattable"));
+        let udisks = self.udisks()?;
+        // The complete layout is read again and has to be the confirmed one.
+        let confirmed = async || {
+            let objects = udisks.objects().await?;
+            let item = udisks::items(&objects, rustix::process::getuid().as_raw())
+                .into_iter()
+                .chain(udisks::empty_drives(&objects))
+                .find(|i| i.id == id && i.prepare_target.as_deref() == Some(target))
+                .ok_or_else(refused)?;
+            let drive = item.drive.as_deref().and_then(udisks::object_path);
+            let disk = drive
+                .and_then(|drive| udisks::whole_disk(&objects, &drive))
+                .ok_or_else(refused)?;
+            Ok::<_, Error>((objects, disk, item.mount_path))
+        };
+        let _guard = self.begin(id)?;
+        self.set_overlay(id, Some(State::Formatting));
+        let result = async {
+            if let (_, _, Some(mounted)) = confirmed().await? {
+                let volume = udisks::object_path(id).ok_or_else(refused)?;
+                match udisks.unmount_silently(&volume).await {
+                    Err(Error::Busy(message)) => {
+                        let key = "error-busy-programs-format";
+                        return Err(Error::Busy(busy_message(&mounted, key, &message).await));
+                    }
+                    other => other?,
+                }
+            }
+            let (objects, disk, _) = confirmed().await?;
+            udisks.prepare_drive(&disk, &objects).await
+        }
+        .await;
+        self.set_overlay(id, None);
+        self.refresh_drives().await;
+        if let Err(error) = &result {
+            crate::log!(info, "preparing {id} failed: {}", error.message());
         }
         result
     }
@@ -2173,12 +2233,14 @@ impl Daemon {
                         items[i].capacity = Some(capacity);
                     }
                 }
+                self.lock().empty = udisks::empty_drives(&objects);
                 self.apply_drives(items);
             }
             Err(error) => {
                 let mut inner = self.lock();
                 inner.caps.drives = false;
                 inner.drives.clear();
+                inner.empty.clear();
                 drop(inner);
                 self.changed();
                 crate::log!(info, "drives unavailable: {}", error.message());
@@ -2836,7 +2898,7 @@ fn holders(path: &Path) -> Vec<String> {
 }
 
 /// A Busy message naming what keeps the mount open, when that can be found.
-async fn busy_message(path: &Path, fallback: &str) -> String {
+async fn busy_message(path: &Path, key: &str, fallback: &str) -> String {
     let target = path.to_path_buf();
     let found = tokio::time::timeout(
         Duration::from_secs(3),
@@ -2845,7 +2907,7 @@ async fn busy_message(path: &Path, fallback: &str) -> String {
     .await;
     match found {
         Ok(Ok(names)) if !names.is_empty() => {
-            crate::tr!("error-busy-programs", programs = names.join(", "))
+            crate::i18n::text(key, &[("programs", names.join(", ").into())])
         }
         _ => fallback.to_owned(),
     }
@@ -3168,6 +3230,11 @@ impl Interface {
     ) -> Result<String> {
         let secret = crate::secret::from_fd(&passphrase).map_err(Error::Invalid)?;
         self.daemon.format(&id, &options, Some(&secret)).await
+    }
+
+    /// Erase a USB drive for backups; returns the new file system's UUID.
+    async fn prepare_for_backups(&self, id: String, target: String) -> Result<String> {
+        self.daemon.prepare_for_backups(&id, &target).await
     }
 
     /// Add a network location; options: `save`, `auto_connect`, `smb_version`.

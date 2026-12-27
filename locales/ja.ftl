@@ -83,6 +83,7 @@ error-no-such-location = そのようなネットワークの場所はありま�
 error-too-many-locations = ネットワークの場所が多すぎます
 error-files-open = その上のファイルはまだ開いたままです。それらを閉じて、もう一度試してください
 error-busy-programs = その上のファイルは { $programs } で開かれています。それらを閉じて再試行するか、とにかく切断してください。
+error-busy-programs-format = その上のファイルは { $programs } で開かれています。閉じてから再試行してください。
 error-missing-helper = { $feature } ({ $helper }) がインストールされていません
 error-helper-start = ヘルパーを開始できませんでした: { $error }
 error-helper-timeout = デバイスまたはサーバーが時間内に応答しませんでした
@@ -90,6 +91,7 @@ error-cancelled = キャンセル済み
 
 error-format-label = その名前は長すぎるか、このファイル システムで許可されていない文字を使用しています
 error-not-formattable = ここでフォーマットできるのは、取り外し可能なドライブのみです。内蔵ディスクの設定を使用する
+error-prepare-unfinished = ドライブは消去されましたが、準備が完了しませんでした。接続を確認して、もう一度お試しください。
 error-drive-busy = ドライブ上のファイルはまだ開いたままです。それらを閉じて、もう一度試してください
 error-drive-not-allowed = このドライブを変更することはできません
 error-drive-gone = ドライブが消えた

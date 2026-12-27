@@ -83,6 +83,7 @@ error-no-such-location = 没有此网络位置
 error-too-many-locations = 网络位置过多
 error-files-open = 其中的文件仍处于打开状态；请关闭后重试
 error-busy-programs = 其中的文件正在 { $programs } 中打开。请关闭后重试，或直接断开连接。
+error-busy-programs-format = 其中的文件正在 { $programs } 中打开。请关闭后重试。
 error-missing-helper = 未安装{ $feature }（{ $helper }）
 error-helper-start = 无法启动辅助程序：{ $error }
 error-helper-timeout = 设备或服务器未及时响应
@@ -90,6 +91,7 @@ error-cancelled = 已取消
 
 error-format-label = 该名称过长，或包含此文件系统不允许的字符
 error-not-formattable = 此处只能格式化可拔出的驱动器；内部磁盘请使用设置
+error-prepare-unfinished = 驱动器已抹掉，但准备工作未完成。请检查它是否已连接，然后重试。
 error-drive-busy = 驱动器上的文件仍处于打开状态；请关闭后重试
 error-drive-not-allowed = 不允许更改此驱动器
 error-drive-gone = 驱动器已消失

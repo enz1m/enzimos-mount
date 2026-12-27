@@ -34,6 +34,10 @@ pub struct Snapshot {
     pub capabilities: Capabilities,
     /// Locations in display order: drives, phones, then network.
     pub items: Vec<Item>,
+    /// USB drives without a volume that `PrepareForBackups` accepts: with an
+    /// empty GPT, or left unfinished by it.
+    #[serde(default)]
+    pub empty: Vec<Item>,
 }
 
 /// Optional helpers found on this system.
@@ -175,6 +179,16 @@ pub struct Item {
     /// Opaque identity to return with Format, captured when the dialog opens.
     #[serde(default)]
     pub format_target: Option<String>,
+    /// USB drives: opaque identity to return with `PrepareForBackups`, for a
+    /// drive with a single ordinary volume.
+    #[serde(default)]
+    pub prepare_target: Option<String>,
+    /// USB drives: the drive holds several ordinary volumes.
+    #[serde(default)]
+    pub several_volumes: bool,
+    /// USB drives: the kernel's sequence number of the disk.
+    #[serde(default)]
+    pub disk_sequence: Option<u64>,
     /// Drives: the file system type, e.g. `exfat`, `vfat`, `ntfs`, `ext4`.
     #[serde(default)]
     pub filesystem: Option<String>,
@@ -211,6 +225,9 @@ impl Item {
             capacity: None,
             can_format: false,
             format_target: None,
+            prepare_target: None,
+            several_volumes: false,
+            disk_sequence: None,
             filesystem: None,
             group: None,
         }

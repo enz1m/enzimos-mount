@@ -27,6 +27,8 @@ indexing. Per-folder view state stays with the apps that use it.
 
 Removable drives can also be **formatted** (`Format`): one volume quick-formatted
 as exFAT, FAT32, NTFS or ext4, or the whole drive erased onto a new MBR table.
+`PrepareForBackups` turns a USB drive with a single ordinary volume into a Btrfs
+drive for backups.
 Open files give a Busy naming the programs; internal disks are left to Settings.
 
 **Cloud drives** (`AddCloud`) sign in through the browser without blocking:

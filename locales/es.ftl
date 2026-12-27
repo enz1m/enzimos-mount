@@ -82,6 +82,7 @@ error-no-such-location = Esa ubicación de red no existe
 error-too-many-locations = Hay demasiadas ubicaciones de red
 error-files-open = Todavía hay archivos abiertos en él; ciérralos e inténtalo de nuevo
 error-busy-programs = Hay archivos abiertos en { $programs }. Ciérralos e inténtalo de nuevo, o desconéctalo de todos modos.
+error-busy-programs-format = Hay archivos abiertos en { $programs }. Ciérralos e inténtalo de nuevo.
 error-missing-helper = { $feature } ({ $helper }) no está instalada
 error-helper-start = No se pudo iniciar el programa auxiliar: { $error }
 error-helper-timeout = El dispositivo o el servidor no respondió a tiempo
@@ -89,6 +90,7 @@ error-cancelled = Cancelado
 
 error-format-label = Ese nombre es demasiado largo o usa caracteres que este sistema de archivos no admite
 error-not-formattable = Aquí solo se pueden formatear unidades extraíbles; usa Configuración para los discos internos
+error-prepare-unfinished = La unidad se borró, pero no se terminó de preparar. Comprueba que esté conectada e inténtalo de nuevo.
 error-drive-busy = Todavía hay archivos abiertos en la unidad; ciérralos e inténtalo de nuevo
 error-drive-not-allowed = No tienes permiso para cambiar esta unidad
 error-drive-gone = La unidad ya no está

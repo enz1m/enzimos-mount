@@ -83,6 +83,7 @@ error-no-such-location = Tidak ada lokasi jaringan seperti itu
 error-too-many-locations = Terlalu banyak lokasi jaringan
 error-files-open = File di dalamnya masih terbuka; tutup dan coba lagi
 error-busy-programs = File di dalamnya dibuka di { $programs }. Tutup dan coba lagi, atau putuskan sambungan saja.
+error-busy-programs-format = File di dalamnya dibuka di { $programs }. Tutup dan coba lagi.
 error-missing-helper = { $feature } ({ $helper }) tidak diinstal
 error-helper-start = Tidak dapat memulai pembantu: { $error }
 error-helper-timeout = Perangkat atau server tidak merespons tepat waktu
@@ -90,6 +91,7 @@ error-cancelled = Dibatalkan
 
 error-format-label = Nama tersebut terlalu panjang atau menggunakan karakter yang tidak diperbolehkan oleh sistem file ini
 error-not-formattable = Hanya drive yang dapat dicabut yang dapat diformat di sini; gunakan Pengaturan untuk disk internal
+error-prepare-unfinished = Drive telah dihapus, tetapi penyiapannya belum selesai. Pastikan drive terhubung, lalu coba lagi.
 error-drive-busy = File di drive masih terbuka; tutup dan coba lagi
 error-drive-not-allowed = Tidak diperbolehkan mengubah drive ini
 error-drive-gone = Drivenya hilang

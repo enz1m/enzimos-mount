@@ -31,6 +31,27 @@ pub const FORMATS: [(&str, &str); 4] = [
     ("ext4", "0x83"),
 ];
 
+/// The file systems of ordinary drives that may be erased for backups.
+const ORDINARY: [&str; 6] = ["exfat", "vfat", "ntfs", "ext2", "ext3", "ext4"];
+
+/// The largest EFI system partition that is taken for a mere addition to the
+/// one volume of a drive.
+const SMALL_EFI: u64 = 1 << 30;
+
+/// The GPT partition type of the volume for backups.
+const LINUX_DATA: &str = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+
+/// The GPT partition attribute that keeps desktops from mounting a volume by
+/// themselves.
+const NO_AUTOMOUNT: u64 = 1 << 63;
+
+/// The name of the volume for backups.
+const BACKUPS: &str = "Backups";
+
+/// The GPT name of its partition. It marks a drive whose preparation didn't
+/// finish.
+const PARTITION: &str = "enzimOS Backups";
+
 /// A volume label valid for file system `fs` (empty means none).
 #[must_use]
 pub fn valid_label(fs: &str, label: &str) -> bool {
@@ -97,7 +118,7 @@ fn number(o: &Interfaces, iface: &str, key: &str) -> u64 {
         .unwrap_or(0)
 }
 
-fn uid_of(o: &Interfaces, iface: &str, key: &str) -> Option<u32> {
+fn number32(o: &Interfaces, iface: &str, key: &str) -> Option<u32> {
     prop(o, iface, key).and_then(|v| v.downcast_ref::<u32>().ok())
 }
 
@@ -202,6 +223,240 @@ pub(super) fn protected_drives(objects: &Objects) -> std::collections::HashSet<O
     protected
 }
 
+/// The kernel's sequence number of the disk behind `o`, new for every
+/// connection.
+fn disk_sequence(o: &Interfaces) -> Option<u64> {
+    let links = prop(o, "Block", "Symlinks")
+        .and_then(|v| <Vec<Vec<u8>>>::try_from(v.try_clone().ok()?).ok())?;
+    links.iter().find_map(|link| {
+        let link = byte_string(link);
+        let name = link.strip_prefix("/dev/disk/by-diskseq/")?;
+        name.split("-part").next()?.parse().ok()
+    })
+}
+
+fn is_efi_system(o: &Interfaces) -> bool {
+    matches!(
+        text(o, "Partition", "Type").to_ascii_lowercase().as_str(),
+        "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" | "0xef"
+    )
+}
+
+/// The partitions of a disk as the kernel knows them: its sequence number, and
+/// each partition's number, start and size in bytes.
+type KernelTable = (u64, std::collections::BTreeSet<(u32, u64, u64)>);
+type Kernel<'a> = &'a dyn Fn(&Path) -> Option<KernelTable>;
+
+/// Reads the partitions of the disk `device`; none on any error.
+fn kernel_partitions(device: &Path) -> Option<KernelTable> {
+    fn read<T: std::str::FromStr>(path: PathBuf) -> Option<T> {
+        std::fs::read_to_string(path).ok()?.trim().parse().ok()
+    }
+    let disk = Path::new("/sys/class/block").join(device.file_name()?);
+    let sequence: u64 = read(disk.join("diskseq"))?;
+    let mut partitions = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(&disk).ok()? {
+        let entry = entry.ok()?;
+        let path = entry.path();
+        if entry.file_type().ok()?.is_dir() && path.join("partition").try_exists().ok()? {
+            partitions.insert((
+                read(path.join("partition"))?,
+                read::<u64>(path.join("start"))?.checked_mul(512)?,
+                read::<u64>(path.join("size"))?.checked_mul(512)?,
+            ));
+        }
+    }
+    (read(disk.join("diskseq")) == Some(sequence)).then_some((sequence, partitions))
+}
+
+/// Everything on the disk `disk`, as UDisks2 reports it and before any
+/// filtering.
+struct Layout<'a> {
+    disk: &'a Interfaces,
+    /// The partitions in their order on the disk.
+    partitions: Vec<(&'a OwnedObjectPath, &'a Interfaces)>,
+    /// Names this connection of the drive and each partition on it.
+    identity: String,
+}
+
+/// The layout of `disk`; none when it isn't known completely, when the kernel
+/// knows other partitions, or when the disk belongs to the system, an array or
+/// a mapped device.
+fn layout<'a>(objects: &'a Objects, disk: &str, kernel: Kernel<'_>) -> Option<Layout<'a>> {
+    let (path, block) = objects.iter().find(|(p, _)| p.as_str() == disk)?;
+    let drive = object(block, "Block", "Drive")?;
+    let d = objects.get(&drive)?;
+    if whole_disk(objects, drive.as_str()).as_deref() != Some(disk)
+        || protected_drives(objects).contains(&drive)
+        || !(flag(d, "Drive", "Removable") || flag(d, "Drive", "MediaRemovable"))
+    {
+        return None;
+    }
+    let mut partitions: Vec<_> = objects
+        .iter()
+        .filter(|(_, o)| {
+            has(o, "Partition")
+                && (object(o, "Partition", "Table").as_ref() == Some(path)
+                    || object(o, "Block", "Drive").as_ref() == Some(&drive))
+        })
+        .collect();
+    partitions.sort_by_key(|(p, o)| (number(o, "Partition", "Offset"), p.as_str()));
+    let mut listed = prop(block, "PartitionTable", "Partitions")
+        .and_then(|v| <Vec<OwnedObjectPath>>::try_from(v.try_clone().ok()?).ok())
+        .unwrap_or_default();
+    listed.sort_by_key(|p| partitions.iter().position(|(found, _)| *found == p));
+    if !listed.iter().eq(partitions.iter().map(|(p, _)| *p)) {
+        return None;
+    }
+    let sequence = disk_sequence(block)?;
+    let known = partitions
+        .iter()
+        .map(|(_, o)| {
+            let index = number32(o, "Partition", "Number")?;
+            let offset = number(o, "Partition", "Offset");
+            Some((index, offset, number(o, "Partition", "Size")))
+        })
+        .collect::<Option<_>>()?;
+    if kernel(&device(block)?)? != (sequence, known) {
+        return None;
+    }
+    let mut blocks = std::iter::once((path, block)).chain(partitions.iter().copied());
+    if blocks.any(|(p, o)| {
+        flag(o, "Block", "ReadOnly")
+            || object(o, "Block", "MDRaidMember").is_some()
+            || objects
+                .values()
+                .any(|other| object(other, "Block", "CryptoBackingDevice").as_ref() == Some(p))
+    }) {
+        return None;
+    }
+    let content = |o: &Interfaces| {
+        format!(
+            "{}:{}:{}",
+            number(o, "Block", "Size"),
+            text(o, "Block", "IdType"),
+            text(o, "Block", "IdUUID")
+        )
+    };
+    let mut identity = format!(
+        "{drive}:{}:{}:{}:{}:{}",
+        number(d, "Drive", "TimeDetected"),
+        number(d, "Drive", "TimeMediaDetected"),
+        sequence,
+        text(block, "PartitionTable", "Type"),
+        content(block)
+    );
+    for (_, o) in &partitions {
+        identity.push_str(&format!(
+            "|{}:{:?}:{}:{}:{}",
+            number(o, "Partition", "Offset"),
+            text(o, "Partition", "Name"),
+            text(o, "Partition", "UUID"),
+            text(o, "Partition", "Type"),
+            content(o)
+        ));
+    }
+    Some(Layout {
+        disk: block,
+        partitions,
+        identity,
+    })
+}
+
+impl Layout<'_> {
+    /// Whether the drive holds nothing but ordinary volumes, and how many.
+    fn ordinary_volumes(&self) -> Option<usize> {
+        let ordinary = |o: &Interfaces| {
+            text(o, "Block", "IdUsage") == "filesystem"
+                && ORDINARY.contains(&text(o, "Block", "IdType").as_str())
+        };
+        if self.partitions.is_empty() {
+            return (!has(self.disk, "PartitionTable") && ordinary(self.disk)).then_some(1);
+        }
+        if !text(self.disk, "Block", "IdUsage").is_empty() {
+            return None;
+        }
+        let (efi, volumes): (Vec<_>, Vec<_>) =
+            self.partitions.iter().partition(|(_, o)| is_efi_system(o));
+        let small = |o: &Interfaces| {
+            text(o, "Block", "IdType") == "vfat"
+                && number(o, "Block", "Size") <= SMALL_EFI
+                && mount_points(o).is_empty()
+        };
+        (efi.len() <= 1
+            && efi.iter().all(|(_, o)| small(o))
+            && volumes.iter().all(|(_, o)| ordinary(o)))
+        .then_some(volumes.len())
+    }
+
+    /// Whether the drive has a GPT with no partition, or with nothing but an
+    /// empty one that was made for backups.
+    fn is_empty(&self) -> bool {
+        let empty = |o: &Interfaces| {
+            text(o, "Block", "IdUsage").is_empty() && text(o, "Block", "IdType").is_empty()
+        };
+        text(self.disk, "PartitionTable", "Type") == "gpt"
+            && empty(self.disk)
+            && match self.partitions.as_slice() {
+                [] => true,
+                [(_, o)] => empty(o) && text(o, "Partition", "Name") == PARTITION,
+                _ => false,
+            }
+    }
+}
+
+/// A USB drive that isn't optical or a memory card.
+fn is_usb_drive(d: &Interfaces) -> bool {
+    let media = text(d, "Drive", "Media");
+    text(d, "Drive", "ConnectionBus") == "usb"
+        && !flag(d, "Drive", "Optical")
+        && !["flash_sd", "flash_ms", "flash_cf"]
+            .iter()
+            .any(|card| media.starts_with(card))
+}
+
+/// The USB drives without a volume that may be prepared for backups.
+pub(super) fn empty_drives(objects: &Objects) -> Vec<Item> {
+    empty_drives_on(objects, &kernel_partitions)
+}
+
+fn empty_drives_on(objects: &Objects, kernel: Kernel<'_>) -> Vec<Item> {
+    let mut out = Vec::new();
+    for (path, d) in objects.iter().filter(|(_, d)| is_usb_drive(d)) {
+        let Some(disk) = whole_disk(objects, path.as_str()) else {
+            continue;
+        };
+        let Some(layout) = layout(objects, &disk, kernel).filter(Layout::is_empty) else {
+            continue;
+        };
+        let size = number(layout.disk, "Block", "Size");
+        let mut item = Item::new(
+            format!("block:{}", disk.rsplit('/').next().unwrap_or_default()),
+            Kind::Usb,
+            "",
+        );
+        let model = format!(
+            "{} {}",
+            text(d, "Drive", "Vendor"),
+            text(d, "Drive", "Model")
+        );
+        let serial = text(d, "Drive", "Serial");
+        item.detail = format_size(size);
+        for part in [model.trim(), serial.trim()] {
+            if !part.is_empty() && !part.chars().any(char::is_control) {
+                item.detail.push_str(&format!(" · {part}"));
+            }
+        }
+        item.size = (size > 0).then_some(size);
+        item.device = device(layout.disk);
+        item.drive = Some(format!("drive:{}", basename(path)));
+        item.disk_sequence = disk_sequence(layout.disk);
+        item.prepare_target = Some(layout.identity);
+        out.push(item);
+    }
+    out
+}
+
 pub(super) fn bitlocker_message() -> String {
     "This drive is BitLocker-encrypted. Unlock it with its BitLocker password or recovery key."
         .into()
@@ -210,6 +465,10 @@ pub(super) fn bitlocker_message() -> String {
 /// The items UDisks2 objects describe for user `uid`.
 #[must_use]
 pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
+    items_on(objects, uid, &kernel_partitions)
+}
+
+fn items_on(objects: &Objects, uid: u32, kernel: Kernel<'_>) -> Vec<Item> {
     let mut out = Vec::new();
     let protected = protected_drives(objects);
     let mut drives_with_items = std::collections::HashSet::new();
@@ -244,7 +503,7 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
             continue;
         }
         let is_loop = has(o, "Loop");
-        if is_loop && uid_of(o, "Loop", "SetupByUID") != Some(uid) {
+        if is_loop && number32(o, "Loop", "SetupByUID") != Some(uid) {
             continue;
         }
         let drive_path = object(o, "Block", "Drive");
@@ -369,6 +628,16 @@ pub fn items(objects: &Objects, uid: u32) -> Vec<Item> {
                     text(o, "Partition", "UUID"),
                     text(o, "Block", "IdUUID")
                 ));
+            }
+            if item.can_format
+                && is_usb_drive(d)
+                && let Some(disk) = whole_disk(objects, dp.as_str())
+                && let Some(layout) = layout(objects, &disk, kernel)
+            {
+                let volumes = layout.ordinary_volumes();
+                item.disk_sequence = disk_sequence(layout.disk);
+                item.several_volumes = volumes.is_some_and(|count| count > 1);
+                item.prepare_target = (volumes == Some(1)).then_some(layout.identity);
             }
             item.can_eject = safe && flag(d, "Drive", "Ejectable");
             item.can_power_off = safe && flag(d, "Drive", "CanPowerOff") && removable;
@@ -652,6 +921,100 @@ impl Udisks {
         Ok(created.to_string())
     }
 
+    /// Erase the drive behind block object `disk` and give it one Btrfs
+    /// volume for backups, which desktops don't mount by themselves. Returns
+    /// the file system's UUID, empty when it isn't known yet. `confirmed` is the
+    /// state that was just checked.
+    ///
+    /// Nothing here waits for a password: the drive could be swapped for
+    /// another one while the question is open.
+    ///
+    /// # Errors
+    /// [`Error::Unfinished`] when the drive was erased but isn't ready, other
+    /// failures mapped.
+    pub(super) async fn prepare_drive(&self, disk: &str, confirmed: &Objects) -> Result<String> {
+        let silent = || HashMap::from([("auth.no_user_interaction", Variant::from(true))]);
+        let refused = || Error::Invalid(crate::tr!("error-not-formattable"));
+        let connection = |objects: &Objects| {
+            let block = objects.iter().find(|(p, _)| p.as_str() == disk)?.1;
+            layout(objects, disk, &kernel_partitions)?;
+            let drive = object(block, "Block", "Drive")?;
+            let d = objects.get(&drive)?;
+            Some((
+                number(d, "Drive", "TimeDetected"),
+                number(d, "Drive", "TimeMediaDetected"),
+                disk_sequence(block)?,
+                drive,
+            ))
+        };
+        let original = connection(confirmed).ok_or_else(refused)?;
+        self.call_long::<_, ()>(disk, "Block", "Format", &("gpt", silent()))
+            .await?;
+        // The new partition's UUID and its file system's type and UUID, as long as
+        // it is on the same drive.
+        let find = async |created: &OwnedObjectPath| -> Result<(String, String, String)> {
+            let objects = self.objects().await?;
+            objects
+                .get(created)
+                .filter(|o| {
+                    connection(&objects).as_ref() == Some(&original)
+                        && object(o, "Partition", "Table").is_some_and(|t| t.as_str() == disk)
+                })
+                .map(|o| {
+                    (
+                        text(o, "Partition", "UUID"),
+                        text(o, "Block", "IdType"),
+                        text(o, "Block", "IdUUID"),
+                    )
+                })
+                .ok_or_else(refused)
+        };
+        let finish = async {
+            if connection(&self.objects().await?).as_ref() != Some(&original) {
+                return Err(refused());
+            }
+            let created: OwnedObjectPath = self
+                .call_long(
+                    disk,
+                    "PartitionTable",
+                    "CreatePartition",
+                    &(1024u64 * 1024, 0u64, LINUX_DATA, PARTITION, silent()),
+                )
+                .await?;
+            let (partition, ..) = find(&created).await?;
+            // Before there is a file system, so nothing can mount it first.
+            self.call::<_, ()>(
+                created.as_str(),
+                "Partition",
+                "SetFlags",
+                &(NO_AUTOMOUNT, silent()),
+            )
+            .await?;
+            if find(&created).await?.0 != partition {
+                return Err(refused());
+            }
+            let mut options = silent();
+            options.insert("label", Variant::from(BACKUPS));
+            self.call_long::<_, ()>(created.as_str(), "Block", "Format", &("btrfs", options))
+                .await?;
+            for _ in 0..25 {
+                if let Ok((found, kind, uuid)) = find(&created).await
+                    && found == partition
+                    && kind == "btrfs"
+                    && !uuid.is_empty()
+                {
+                    return Ok(uuid);
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            Ok(String::new())
+        };
+        finish.await.map_err(|error: Error| {
+            crate::log!(warn, "preparing {disk} stopped: {}", error.message());
+            Error::Unfinished(crate::tr!("error-prepare-unfinished"))
+        })
+    }
+
     /// Mount the file system at block object `path`.
     ///
     /// # Errors
@@ -707,6 +1070,17 @@ impl Udisks {
     pub async fn unmount(&self, path: &str, force: bool) -> Result<()> {
         let mut options = Self::options();
         options.insert("force", Variant::from(force));
+        self.unmount_with(path, options).await
+    }
+
+    /// Unmount the file system at `path` without force and without asking for
+    /// a password.
+    pub(super) async fn unmount_silently(&self, path: &str) -> Result<()> {
+        let silent = HashMap::from([("auth.no_user_interaction", Variant::from(true))]);
+        self.unmount_with(path, silent).await
+    }
+
+    async fn unmount_with(&self, path: &str, options: HashMap<&str, Variant<'_>>) -> Result<()> {
         match self
             .call_within::<_, ()>(None, path, "Filesystem", "Unmount", &(options,))
             .await
@@ -1092,5 +1466,161 @@ mod tests {
             "id maps back"
         );
         assert_eq!(object_path("block:../x"), None, "ids cannot escape");
+    }
+
+    #[test]
+    fn only_a_drive_with_one_ordinary_volume_is_erased_for_backups() {
+        const EFI: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+        let block = |n: usize| path(&format!("{ROOT}/block_devices/sdb{n}"));
+        let disk = path(&format!("{ROOT}/block_devices/sdb"));
+        let drive = path(&format!("{ROOT}/drives/Stick"));
+        // Each partition: type, usage, file system, size.
+        let stick = |parts: &[(&str, &str, &str, u64)]| -> Objects {
+            let common = |size: u64, usage: &str, fs: &str| {
+                vec![
+                    ("Device", Variant::from(b"/dev/sdb\0".to_vec())),
+                    ("Drive", Variant::from(drive.clone())),
+                    ("Size", Variant::from(size)),
+                    ("IdUsage", Variant::from(usage.to_owned())),
+                    ("IdType", Variant::from(fs.to_owned())),
+                    ("IdUUID", Variant::from(format!("fs-{fs}"))),
+                    ("Symlinks", points(&["/dev/disk/by-diskseq/7"])),
+                ]
+            };
+            let table: Vec<OwnedObjectPath> = (1..=parts.len()).map(block).collect();
+            let mut objects = Objects::from([
+                (
+                    drive.clone(),
+                    obj(&[(
+                        "Drive",
+                        &[
+                            ("ConnectionBus", Variant::from("usb")),
+                            ("Removable", Variant::from(true)),
+                        ],
+                    )]),
+                ),
+                (
+                    disk.clone(),
+                    obj(&[
+                        ("Block", &common(8 << 30, "", "")),
+                        (
+                            "PartitionTable",
+                            &[
+                                ("Type", Variant::from("gpt")),
+                                ("Partitions", Variant::from(table)),
+                            ],
+                        ),
+                    ]),
+                ),
+            ]);
+            for (index, (kind, usage, fs, size)) in parts.iter().enumerate() {
+                let mut o = obj(&[
+                    ("Block", &common(*size, usage, fs)),
+                    (
+                        "Partition",
+                        &[
+                            ("Table", Variant::from(disk.clone())),
+                            ("Type", Variant::from((*kind).to_owned())),
+                            ("Number", Variant::from(index as u32 + 1)),
+                            ("Offset", Variant::from((index as u64 + 1) << 20)),
+                            ("Size", Variant::from(*size)),
+                            ("Name", Variant::from("enzimOS Backups")),
+                        ],
+                    ),
+                ]);
+                if *usage == "filesystem" {
+                    o.extend(obj(&[("Filesystem", &[("MountPoints", points(&[]))])]));
+                }
+                objects.insert(block(index + 1), o);
+            }
+            objects
+        };
+        // The kernel knows partitions of these sizes.
+        let kernel = |sizes: &[u64]| -> KernelTable {
+            let partition = |(i, size): (usize, &u64)| (i as u32 + 1, (i as u64 + 1) << 20, *size);
+            (7, sizes.iter().enumerate().map(partition).collect())
+        };
+        let read = |objects: &Objects, sizes: &[u64]| {
+            let items = items_on(objects, 1000, &|_| Some(kernel(sizes)));
+            let first = items.into_iter().find(|i| i.id == "block:sdb1").unwrap();
+            assert!(first.can_format);
+            (first.prepare_target, first.several_volumes)
+        };
+        let target = |objects: &Objects| {
+            let mut sizes: Vec<(u64, u64)> = objects
+                .values()
+                .filter(|o| has(o, "Partition"))
+                .map(|o| {
+                    (
+                        number(o, "Partition", "Offset"),
+                        number(o, "Partition", "Size"),
+                    )
+                })
+                .collect();
+            sizes.sort_unstable();
+            read(
+                objects,
+                &sizes.iter().map(|(_, size)| *size).collect::<Vec<_>>(),
+            )
+        };
+        let photos = ("0x07", "filesystem", "exfat", 4 << 30);
+        let (one, several) = target(&stick(&[photos]));
+        assert!(one.is_some() && !several);
+        assert!(
+            target(&stick(&[photos, (EFI, "filesystem", "vfat", 200 << 20)]))
+                .0
+                .is_some()
+        );
+
+        let second = |usage, fs| target(&stick(&[photos, ("0x83", usage, fs, 1 << 30)]));
+        assert_eq!(second("filesystem", "ext4"), (None, true));
+        for (usage, fs) in [
+            ("filesystem", "btrfs"),
+            ("crypto", "crypto_LUKS"),
+            ("raid", "isw_raid_member"),
+            ("other", "swap"),
+            ("", ""),
+        ] {
+            assert_eq!(second(usage, fs), (None, false), "{fs}");
+        }
+        // A partition that is reported by the table alone, or by itself alone.
+        let mut incomplete = stick(&[photos, photos]);
+        incomplete.remove(&block(2));
+        assert_eq!(target(&incomplete), (None, false));
+        let mut incomplete = stick(&[photos, photos]);
+        let alone = stick(&[photos]).remove(&disk).unwrap();
+        incomplete.insert(disk.clone(), alone);
+        assert_eq!(target(&incomplete), (None, false));
+
+        // One that only the kernel knows.
+        assert_eq!(read(&stick(&[photos]), &[4 << 30, 1 << 30]), (None, false));
+
+        // Without a volume: only an empty table, or our own empty partition.
+        let empty = |objects: &Objects, sizes: &[u64]| {
+            empty_drives_on(objects, &|_| Some(kernel(sizes))).len()
+        };
+        let ours = stick(&[(LINUX_DATA, "", "", 4 << 30)]);
+        assert_eq!(empty(&stick(&[]), &[]), 1);
+        assert_eq!(empty(&ours, &[4 << 30]), 1);
+        assert_eq!(empty(&stick(&[]), &[4 << 30]), 0);
+        assert_eq!(empty(&stick(&[photos]), &[4 << 30]), 0);
+        let mut other = ours;
+        other
+            .get_mut(&block(1))
+            .and_then(|o| o.get_mut("org.freedesktop.UDisks2.Partition"))
+            .unwrap()
+            .remove("Name");
+        assert_eq!(empty(&other, &[4 << 30]), 0);
+
+        let mut changed = stick(&[photos]);
+        let partition = changed.get_mut(&block(1)).unwrap();
+        partition
+            .get_mut("org.freedesktop.UDisks2.Partition")
+            .unwrap()
+            .insert(
+                "Type".into(),
+                OwnedVariant::try_from(Variant::from("0x0c")).unwrap(),
+            );
+        assert_ne!(target(&changed).0, one);
     }
 }

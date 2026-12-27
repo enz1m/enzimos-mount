@@ -50,6 +50,10 @@ written, which can take many minutes. Give them no timeout.
 * `can_format` is true for volumes of drives that can be unplugged and are not
   read-only; `filesystem` is the volume's file system type (`exfat`, `vfat`,
   `ntfs`, `ext4`, `crypto_LUKS`, …) when known.
+* `prepare_target` is set for USB drives that `PrepareForBackups` accepts.
+  `several_volumes` says that a USB drive isn't one of them only because it
+  holds several ordinary volumes. `disk_sequence` is the kernel's sequence
+  number of the disk, new for every connection.
 * Items that share a `drive` belong to one physical drive. `Eject` and
   `SafelyRemove` act on all of them.
 * Fields are only ever added. Ignore unknown fields, and treat unknown `kind`
@@ -80,6 +84,7 @@ written, which can take many minutes. Give them no timeout.
 | `AddCloud(s provider, s server) → s id` | Add a cloud drive. `provider` is one of `capabilities.cloud`; `server` is the Nextcloud address (`cloud.example.com`; `https://` is assumed, plain `http://` only for local addresses) and empty otherwise. Returns at once with the new identity, an item of kind `cloud` in state `signing_in`, while the sign-in opens in the person's browser (the OAuth services through rclone, Nextcloud through its Login Flow v2). When the person finishes, the item becomes a saved, auto-connecting cloud drive and is mounted; when they cancel or the sign-in fails or takes over ten minutes, the item disappears and a notification says why. Only one sign-in runs at a time (`Busy`). `RemoveLocation` cancels a sign-in or removes the account with its configuration and cache. |
 | `FormatEncrypted(s id, a{sv} options, h passphrase) → s id` | As Format, with LUKS2 encryption. Supply a nonempty passphrase by sealed memfd. |
 | `Format(s id, a{sv} options) → s id` | Quick-format a removable drive's volume. Required: `target` (s: the item's opaque `format_target` captured before confirmation). Options: `type` (s: `exfat`, `vfat` (FAT16 or FAT32), `ntfs` or `ext4`), `label` (s, within that file system's limits), `whole_drive` (b: erase the whole drive and create one volume on a new MBR partition table, for sticks with several or unusual partitions). Open files give `Busy`; internal disks give `Invalid`. Returns the identity of the formatted volume, which is left unmounted. ext4 volumes belong to the user. |
+| `PrepareForBackups(s id, s target) → s uuid` | Erase the whole USB drive of `id` and give it one Btrfs volume named Backups, on a GPT and marked to not be mounted automatically. `id` is an item with a `prepare_target`, from `items` or `empty`; `target` is that opaque value captured before confirmation. It covers the connection and every partition, and any change since gives `Invalid`. Only a drive with a single exFAT, FAT, NTFS or ext volume has one, with at most a small EFI system partition beside it, or a drive without a volume listed in `empty`: a GPT without partitions, or one that `PrepareForBackups` left unfinished. Never asks for a password. Open files give `Busy`. `Unfinished` means that the drive was erased but isn't ready; it is then listed in `empty`. Returns the UUID of the new file system, or an empty string when the drive is ready but the UUID isn't known yet. |
 
 Property `Version` (u) is the snapshot schema version.
 

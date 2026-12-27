@@ -83,6 +83,7 @@ error-no-such-location = There is no such network location
 error-too-many-locations = Too many network locations
 error-files-open = Files on it are still open; close them and try again
 error-busy-programs = Files on it are open in { $programs }. Close them and try again, or disconnect anyway.
+error-busy-programs-format = Files on it are open in { $programs }. Close them and try again.
 error-missing-helper = { $feature } ({ $helper }) is not installed
 error-helper-start = Could not start the helper: { $error }
 error-helper-timeout = The device or server did not respond in time
@@ -90,6 +91,7 @@ error-cancelled = Cancelled
 
 error-format-label = That name is too long or uses characters this file system does not allow
 error-not-formattable = Only drives that can be unplugged can be formatted here; use Settings for internal disks
+error-prepare-unfinished = The drive was erased, but preparing it didn’t finish. Check that it’s connected and try again.
 error-drive-busy = Files on the drive are still open; close them and try again
 error-drive-not-allowed = Not allowed to change this drive
 error-drive-gone = The drive is gone
