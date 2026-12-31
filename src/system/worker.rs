@@ -12,8 +12,9 @@ use rustix::fs::{Mode, OFlags};
 use rustix::mount::{FsMountFlags, FsOpenFlags, MountAttrFlags, MoveMountFlags, UnmountFlags};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
-use std::net::ToSocketAddrs;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 /// A kernel SMB mount request.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -92,11 +93,28 @@ fn resolve(host: &str, port: u16) -> Option<std::net::IpAddr> {
         .copied()
 }
 
+/// Whether an answer from `server` takes over a millisecond, as on Wi-Fi.
+///
+/// A small request can then wait for the answer to an earlier one, which
+/// `tcpnodelay` avoids. Close by, sending each request at once makes hard
+/// disks read several large files more slowly.
+fn is_distant(server: std::net::SocketAddr) -> bool {
+    let mut fastest = Duration::MAX;
+    for _ in 0..3 {
+        let start = Instant::now();
+        if TcpStream::connect_timeout(&server, Duration::from_millis(500)).is_err() {
+            return false;
+        }
+        fastest = fastest.min(start.elapsed());
+    }
+    fastest > Duration::from_millis(1)
+}
+
 /// Make the SMB mount described by `request` with `password`.
 #[must_use]
 pub fn mount_cifs(request: &CifsRequest, password: &crate::secret::Secret) -> WorkerResult {
     let port = request.port.unwrap_or(445);
-    let Some(address) = resolve(&request.host, port) else {
+    let Some(server) = resolve(&request.host, port) else {
         return fail(
             "resolve",
             None,
@@ -116,7 +134,7 @@ pub fn mount_cifs(request: &CifsRequest, password: &crate::secret::Secret) -> Wo
     let source = format!("//{}/{}", request.host, request.share_path);
     let uid = request.uid.to_string();
     let gid = request.gid.to_string();
-    let address = address.to_string();
+    let address = server.to_string();
     let port_text = port.to_string();
     let mut strings: Vec<(&str, &str)> = vec![
         ("source", &source),
@@ -172,7 +190,11 @@ pub fn mount_cifs(request: &CifsRequest, password: &crate::secret::Secret) -> Wo
             return fail("options", Some(e), drain_log(&fs));
         }
     }
-    for flag in ["forceuid", "forcegid", "soft"] {
+    let mut flags = vec!["forceuid", "forcegid", "soft"];
+    if is_distant(std::net::SocketAddr::new(server, port)) {
+        flags.push("tcpnodelay");
+    }
+    for flag in flags {
         if let Err(e) = rustix::mount::fsconfig_set_flag(&fs, flag) {
             return fail(
                 "options",
