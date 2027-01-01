@@ -506,29 +506,41 @@ impl Daemon {
             }
         })?;
         // The file system interface can appear a moment after unlocking.
-        let mut last = Error::Failed(crate::tr!("error-no-filesystem"));
+        let mut result = Err(Error::Failed(crate::tr!("error-no-filesystem")));
         for _ in 0..20 {
-            match udisks.mount(&cleartext).await {
-                Ok(point) => {
-                    self.refresh_drives().await;
-                    if let Some(identity) = identity
-                        && !passphrase.is_empty()
-                    {
-                        let label = self.label(id);
-                        let secret = passphrase.clone();
-                        tokio::spawn(async move {
-                            keyring::remember_drive(&identity, &label, &secret).await;
-                        });
-                    }
-                    return Ok(point);
+            match udisks.has_filesystem(&cleartext).await {
+                Ok(true) => {
+                    result = udisks.mount(&cleartext).await;
+                    break;
                 }
-                Err(error) => last = error,
+                Ok(false) => {}
+                Err(error) => {
+                    let gone = matches!(error, Error::NotFound(_));
+                    result = Err(error);
+                    if !gone {
+                        break;
+                    }
+                }
             }
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
-        let _ = udisks.lock(&path).await;
+        if let Err(error) = &result
+            && udisks.lock(&path).await.is_err()
+        {
+            result = Err(Error::Failed(format!("{error} {}", crate::tr!("error-relock"))));
+        }
         self.refresh_drives().await;
-        Err(last)
+        if result.is_ok()
+            && let Some(identity) = identity
+            && !passphrase.is_empty()
+        {
+            let label = self.label(id);
+            let secret = passphrase.clone();
+            tokio::spawn(async move {
+                keyring::remember_drive(&identity, &label, &secret).await;
+            });
+        }
+        result
     }
 
     async fn mount_phone(&self, id: &str) -> Result<PathBuf> {

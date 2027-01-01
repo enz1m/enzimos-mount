@@ -184,3 +184,4 @@ error-cloud-server-https = Use an https:// address for a server on the internet
 error-cloud-not-nextcloud = That server did not answer as a Nextcloud server
 error-cloud-one-at-a-time = Finish the sign-in that is already open first
 error-prepare-interrupted = Preparation didn’t finish. Data may have been erased. Check the drive’s connection and try again.
+error-relock = Couldn’t lock the drive again. It may still be unlocked.

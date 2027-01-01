@@ -162,3 +162,4 @@ error-cloud-server-https = Gebruik een https://-adres voor een server op interne
 error-cloud-not-nextcloud = Deze server heeft niet als Nextcloud-server geantwoord
 error-cloud-one-at-a-time = Voltooi eerst de aanmelding die al is geopend
 error-prepare-interrupted = De voorbereiding is niet voltooid. Er zijn mogelijk gegevens gewist. Controleer de aansluiting van de schijf en probeer het opnieuw.
+error-relock = Opnieuw vergrendelen is mislukt. De schijf is mogelijk nog ontgrendeld.

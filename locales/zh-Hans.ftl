@@ -184,3 +184,4 @@ error-cloud-server-https = 互联网上的服务器请使用 https:// 地址
 error-cloud-not-nextcloud = 该服务器未以 Nextcloud 服务器身份响应
 error-cloud-one-at-a-time = 请先完成已经打开的登录
 error-prepare-interrupted = 准备未完成。数据可能已被抹掉。请检查驱动器连接，然后重试。
+error-relock = 无法重新锁定驱动器。它可能仍处于解锁状态。

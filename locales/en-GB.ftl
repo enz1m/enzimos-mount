@@ -2,3 +2,4 @@
 
 error-authorization-timeout = Authorisation timed out
 error-authorization-failed = Authorisation failed: { $error }
+error-relock = Couldn’t lock the drive again. It may still be unlocked.

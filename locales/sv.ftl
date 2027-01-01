@@ -162,3 +162,4 @@ error-cloud-server-https = Använd en https://-adress för en server på interne
 error-cloud-not-nextcloud = Servern svarade inte som en Nextcloud-server
 error-cloud-one-at-a-time = Slutför den pågående inloggningen först
 error-prepare-interrupted = Förberedelsen slutfördes inte. Data kan ha raderats. Kontrollera enhetens anslutning och försök igen.
+error-relock = Det gick inte att låsa enheten igen. Den kan fortfarande vara upplåst.

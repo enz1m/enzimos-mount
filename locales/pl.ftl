@@ -164,3 +164,4 @@ error-cloud-server-https = Dla serwera w internecie użyj adresu https://
 error-cloud-not-nextcloud = Serwer nie odpowiedział jako serwer Nextcloud
 error-cloud-one-at-a-time = Najpierw dokończ rozpoczęte już logowanie
 error-prepare-interrupted = Przygotowanie nie zostało ukończone. Dane mogły zostać usunięte. Sprawdź połączenie dysku i spróbuj ponownie.
+error-relock = Nie udało się ponownie zablokować dysku. Może nadal być odblokowany.

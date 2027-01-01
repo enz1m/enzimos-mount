@@ -183,3 +183,4 @@ error-cloud-server-https = Usa una dirección https:// para un servidor en inter
 error-cloud-not-nextcloud = Ese servidor no respondió como un servidor Nextcloud
 error-cloud-one-at-a-time = Termina primero el inicio de sesión que ya está abierto
 error-prepare-interrupted = La preparación no terminó. Es posible que se hayan borrado datos. Comprueba la conexión de la unidad e inténtalo de nuevo.
+error-relock = No se pudo volver a bloquear la unidad. Puede seguir desbloqueada.

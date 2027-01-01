@@ -162,3 +162,4 @@ error-cloud-server-https = Verwenden Sie für einen Server im Internet eine http
 error-cloud-not-nextcloud = Unter dieser Adresse antwortet kein Nextcloud-Server
 error-cloud-one-at-a-time = Schließen Sie zuerst die bereits geöffnete Anmeldung ab
 error-prepare-interrupted = Die Vorbereitung wurde unterbrochen. Daten wurden möglicherweise gelöscht. Prüfen Sie die Verbindung und versuchen Sie es erneut.
+error-relock = Das Laufwerk konnte nicht wieder gesperrt werden. Es ist möglicherweise noch entsperrt.

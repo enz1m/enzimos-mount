@@ -184,3 +184,4 @@ error-cloud-server-https = インターネット上のサーバーには https:/
 error-cloud-not-nextcloud = そのサーバーは Nextcloud サーバーとして応答しませんでした
 error-cloud-one-at-a-time = すでに開いているサインインを先に終了してください
 error-prepare-interrupted = 準備が完了しませんでした。データが消去された可能性があります。ドライブの接続を確認して、もう一度お試しください。
+error-relock = ドライブを再ロックできませんでした。ロックが解除されたままの可能性があります。

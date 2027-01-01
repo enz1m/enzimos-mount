@@ -162,3 +162,4 @@ error-cloud-server-https = Utilisez une adresse https:// pour un serveur sur Int
 error-cloud-not-nextcloud = Ce serveur n’a pas répondu comme un serveur Nextcloud
 error-cloud-one-at-a-time = Terminez d’abord la connexion déjà ouverte
 error-prepare-interrupted = La préparation a été interrompue. Des données ont pu être effacées. Vérifiez la connexion du disque et réessayez.
+error-relock = Impossible de reverrouiller le disque. Il est peut-être encore déverrouillé.

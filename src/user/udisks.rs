@@ -1101,6 +1101,15 @@ impl Udisks {
         })
     }
 
+    pub(super) async fn has_filesystem(&self, path: &str) -> Result<bool> {
+        self.objects()
+            .await?
+            .iter()
+            .find(|(p, _)| p.as_str() == path)
+            .map(|(_, o)| has(o, "Filesystem"))
+            .ok_or_else(|| Error::NotFound(crate::tr!("error-drive-gone")))
+    }
+
     /// Mount the file system at block object `path`.
     ///
     /// # Errors
