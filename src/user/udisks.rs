@@ -719,7 +719,7 @@ fn items_on(objects: &Objects, uid: u32, kernel: Kernel<'_>) -> Vec<Item> {
         }
         out.push(item);
     }
-    // Empty optical drives and card readers show "No media" with Eject.
+    // Empty optical drives and card readers show "No media".
     for &(path, o) in &sorted {
         if !has(o, "Drive") || drives_with_items.contains(path) {
             continue;
@@ -728,7 +728,8 @@ fn items_on(objects: &Objects, uid: u32, kernel: Kernel<'_>) -> Vec<Item> {
             .and_then(|v| <Vec<String>>::try_from(v.try_clone().ok()?).ok())
             .unwrap_or_default();
         let optical = compat.iter().any(|m| m.starts_with("optical"));
-        if !optical || flag(o, "Drive", "MediaAvailable") {
+        let card = compat.iter().any(|m| m.starts_with("flash"));
+        if !(optical || card) || flag(o, "Drive", "MediaAvailable") {
             continue;
         }
         let label = format!(
@@ -740,16 +741,19 @@ fn items_on(objects: &Objects, uid: u32, kernel: Kernel<'_>) -> Vec<Item> {
         .to_owned();
         let mut item = Item::new(
             format!("drive:{}", basename(path)),
-            Kind::Optical,
-            if label.is_empty() {
+            if optical { Kind::Optical } else { Kind::Card },
+            if !label.is_empty() {
+                label
+            } else if optical {
                 crate::tr!("label-optical-drive")
             } else {
-                label
+                crate::tr!("label-card-reader")
             },
         );
         item.state = State::NoMedia;
         item.can_mount = false;
-        item.can_eject = flag(o, "Drive", "Ejectable");
+        // Without a tray, ejecting an empty reader does nothing.
+        item.can_eject = optical && flag(o, "Drive", "Ejectable");
         item.drive = Some(format!("drive:{}", basename(path)));
         out.push(item);
     }
@@ -1562,6 +1566,28 @@ mod tests {
             "id maps back"
         );
         assert_eq!(object_path("block:../x"), None, "ids cannot escape");
+    }
+
+    #[test]
+    fn an_empty_card_reader_is_listed() {
+        let objects = HashMap::from([(
+            path("/org/freedesktop/UDisks2/drives/Reader"),
+            obj(&[(
+                "Drive",
+                &[
+                    ("MediaCompatibility", Variant::from(vec!["flash_sd"])),
+                    ("MediaAvailable", Variant::from(false)),
+                    ("Ejectable", Variant::from(true)),
+                ],
+            )]),
+        )]);
+        let items = items(&objects, 1000);
+        assert_eq!(items.len(), 1);
+        assert_eq!(
+            (items[0].kind, &items[0].state),
+            (Kind::Card, &State::NoMedia)
+        );
+        assert!(!items[0].can_mount && !items[0].can_eject);
     }
 
     #[test]

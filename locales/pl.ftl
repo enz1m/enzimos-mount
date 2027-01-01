@@ -7,6 +7,7 @@ label-volume = Wolumin
 label-sized-volume = Wolumin { $size }
 label-disk-image = Obraz dysku
 label-optical-drive = Napęd optyczny
+label-card-reader = Czytnik kart
 size-bytes = { $count ->
     [one] { $count } bajt
     [few] { $count } bajty

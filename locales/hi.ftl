@@ -12,6 +12,7 @@ label-volume = वॉल्यूम
 label-sized-volume = { $size } वॉल्यूम
 label-disk-image = डिस्क छवि
 label-optical-drive = दृस्टि सम्बन्धी अभियान
+label-card-reader = कार्ड रीडर
 size-bytes = { $count ->
     [one]{ $count } बाइट
    *[other]{ $count } बाइट्स

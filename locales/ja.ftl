@@ -12,6 +12,7 @@ label-volume = ボリューム
 label-sized-volume = { $size } ボリューム
 label-disk-image = ディスクイメージ
 label-optical-drive = 光学ドライブ
+label-card-reader = カードリーダー
 size-bytes = { $count ->
     [one]{ $count }バイト
    *[other]{ $count }バイト

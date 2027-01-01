@@ -12,6 +12,7 @@ label-volume = Том
 label-sized-volume = { $size } Том
 label-disk-image = Образ диска
 label-optical-drive = Оптический привод
+label-card-reader = Устройство чтения карт
 size-bytes = { $count ->
     [one]{ $count } байт
    *[other]{ $count } байт

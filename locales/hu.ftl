@@ -7,6 +7,7 @@ label-volume = Kötet
 label-sized-volume = { $size } méretű kötet
 label-disk-image = Lemezkép
 label-optical-drive = Optikai meghajtó
+label-card-reader = Kártyaolvasó
 size-bytes = { $count ->
     [one] { $count } bájt
    *[other] { $count } bájt

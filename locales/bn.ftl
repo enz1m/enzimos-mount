@@ -12,6 +12,7 @@ label-volume = ভলিউম
 label-sized-volume = { $size } ভলিউম
 label-disk-image = ডিস্ক ইমেজ
 label-optical-drive = অপটিক্যাল ড্রাইভ
+label-card-reader = কার্ড রিডার
 size-bytes = { $count ->
     [one]{ $count } বাইট
    *[other]{ $count } বাইট

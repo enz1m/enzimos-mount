@@ -7,6 +7,7 @@ label-volume = Volume
 label-sized-volume = Volume de { $size }
 label-disk-image = Imagem de disco
 label-optical-drive = Unidade óptica
+label-card-reader = Leitor de cartões
 size-bytes = { $count ->
     [one] { $count } byte
    *[other] { $count } bytes

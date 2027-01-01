@@ -12,6 +12,7 @@ label-volume = 卷
 label-sized-volume = { $size } 卷
 label-disk-image = 磁盘映像
 label-optical-drive = 光盘驱动器
+label-card-reader = 读卡器
 size-bytes = { $count ->
     [one] { $count } 字节
    *[other] { $count } 字节
