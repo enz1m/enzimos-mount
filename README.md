@@ -251,6 +251,10 @@ devices and servers. Do not test destructive operations on host disks.
 Building does not install or enable them. The root service, worker and session
 service must be deployed together with matching policy.
 
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
+
 ## License
 
 MIT; see [LICENSE](LICENSE).
